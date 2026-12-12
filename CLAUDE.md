@@ -61,11 +61,9 @@ reasons that field stays refused.
 draw Telegram's arrow; on a real iPhone that gate was open, the arrow rendered and was **inert**, and
 the week had no exit. See the comment above `installReceiver` in `src/app.html` for why it was dead.
 
-⚠️ **What satisfies that rule CHANGED in #27, so the old wording no longer describes the app.** It
-used to be two in-page `Today` chips, at the head and the foot of the week. Both are gone. A fixed
-**Liquid Glass navigation bar** now sits in the thumb zone on both screens — drawn by this page, from
-this page's own data, on screen at every scroll position. Telegram's arrow is still set up and still
-routed, so the way back is still drawn twice; the second copy is simply no longer scroll-dependent.
+What satisfies it is a fixed **Liquid Glass navigation bar** in the thumb zone on both screens —
+drawn by this page, from this page's own data, on screen at every scroll position. Telegram's arrow
+is also set up and routed, so the way back is drawn twice, and neither copy depends on scrolling.
 
 🔴 **`renderNav` hides the bar on `!view.ok` and NOTHING ELSE**, and that line is load-bearing in two
 directions. Apple: *"Don't disable or hide tab bar buttons, even when their content is unavailable…
@@ -104,8 +102,8 @@ Gitignored, so absent in every fresh clone and **every new git worktree**. Witho
 `cp .dev.vars.example .dev.vars` the happy path fails `401 !== 200`, which reads as an
 access-control regression rather than a missing file.
 
-⚠️ **The example gained four more entries** — `SESSION_SECRET`, `ALLOWED_EMAIL`, `ACCESS_AUD`,
-`ACCESS_TEAM_DOMAIN` — so a `.dev.vars` copied before they existed is missing all four. They gate
+⚠️ **Four entries serve the browser way in** — `SESSION_SECRET`, `ALLOWED_EMAIL`, `ACCESS_AUD`,
+`ACCESS_TEAM_DOMAIN` — and a `.dev.vars` copied from an older example lacks them. They gate
 **`/web/*` and nothing else**: `worker.js` keeps `configuredWeb` separate from `configured` for
 exactly this reason, so a stale copy still passes the Telegram suite and only the browser tests go
 red. 🔴 **Do not fold them into `configured`.** That would turn a missing local file into this trap's
@@ -265,18 +263,12 @@ inside `bed`** (the allowlist has to reach one level down, because `pick` does n
 dropped as a view test — nothing here renders the DOM, so it would have passed with the week screen
 printing no status word at all. The mapping lives in `view.js` for exactly that reason.
 
-📌 **A second one was retired the same way, and the mutation check is what found it.**
-`docs.test.mjs` first carried a separate *"each document states the size exactly once"* test
-alongside its main assertion. No mutation could fail it **alone** — a README reading 181 while the
-suite has 182 satisfies it perfectly — so it added no detection power and one to the count it was
-policing. Its job now lives in the shape of the main assertion: `deepEqual` against a one-element
-array, which fails on no match, the wrong number, **and** a second mention.
-
-🔴 **`test/docs.test.mjs` reconciles the test count with the three documents that print it.**
-`README.md`, `CONTRIBUTING.md` and this file each state it, and before #37 nothing compared them to
-anything: they drifted to 125/178/179 at once, then agreed at 179 while the suite ran 180. **Add a
-test and all three go red until you update them** — that is the intended cost, and it is cheaper
-than the drift. ⚠️ The count is **static** (`test(` declarations), because a test cannot run its own
+🔴 **`test/docs.test.mjs` reconciles the test count with the three documents that print it**
+(`README.md`, `CONTRIBUTING.md`, this file). **Add a test and all three go red until you update
+them** — that is the intended cost, and it is cheaper than the drift. Its assertion is `deepEqual`
+against a one-element array, which fails on no match, the wrong number **and** a second mention;
+a separate "states it once" test could not fail on its own, so it does not exist. ⚠️ The count is
+**static** (`test(` declarations), because a test cannot run its own
 suite; that only equals what `node --test` prints while every test is a flat top-level call, so a
 third test asserts exactly that and fails the moment anyone reaches for `describe()`.
 
