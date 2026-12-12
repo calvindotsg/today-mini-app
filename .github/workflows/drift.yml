@@ -53,8 +53,10 @@ jobs:
 
       - id: compare
         name: Compare the live page to this tree
+        env:
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
         run: |
-          want="${{ inputs.expected_sha256 }}"
+          want="$EXPECTED_SHA256"
           if [ -z "$want" ]; then
             want=$(sed 's/__NONCE__/N/g' src/app.html | shasum -a 256 | cut -d' ' -f1)
           fi
