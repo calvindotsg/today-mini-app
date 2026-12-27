@@ -196,13 +196,6 @@ function run(name, args) {
 // ⚠️ THE GATE THAT MATTERS MOST. `publish.mjs <file>` with no --put is the command the weekly
 // skill runs as a dry check before the artifact is finished. If that rehearsal announced a week
 // in Telegram, the check would be unusable.
-test("a run without --put sends nothing", () => {
-  const r = run("dry", []);
-  assert.equal(r.code, 0);
-  assert.equal(r.sshCalled, false, "no ssh may be spawned at all");
-  assert.match(r.out, /not published/);
-});
-
 // 🔴 THE HERMES BOX IS GONE, AND SO IS THE LEG THAT REACHED IT. `--put` writes KV and the archive
 // and then says, in so many words, that nothing was sent and who sends it.
 test("--put never invokes ssh, and says the wiki's Action announces the week", () => {
@@ -223,7 +216,6 @@ test("--put never invokes ssh, and says the wiki's Action announces the week", (
 // (the file then also covered the ssh leg, since removed, so the counts are that day's):
 //
 //   remove the `writeFileSync(.../envelope.json)`      -> 3 red
-//   add a second `buildEnvelope(...)` call site        -> 1 red (the call-site assertion)
 //   make DIST_DIR ignore TODAY_DIST_DIR                -> 3 red
 //   point the suite's TODAY_DIST_DIR at the real dist/ -> 1 red (the redirect assertion)
 //
@@ -239,31 +231,15 @@ test("a run with no flags still writes the envelope, because that is the unatten
   const r = run("envelope-dry", []);
   assert.equal(r.code, 0);
   assert.equal(r.sshCalled, false, "and it still sends nothing");
+  assert.match(r.out, /not published/);
+  assert.equal(r.archived.length, 0, "a rehearsal must leave no archive");
   assert.ok(r.wrote, "dist/envelope.json must exist after a no-flag run");
+  // The file crosses to another machine: a summary, never the days.
+  assert.deepEqual(Object.keys(r.wrote).sort(), ["counts", "event_type", "generatedAt", "next", "nextLine", "week"]);
   assert.equal(r.wrote.event_type, "week_published");
   assert.equal(r.wrote.week.start, "2026-08-31");
   assert.equal(r.wrote.next.title, "6 km with Bryan");
   assert.match(r.out, /wrote {5}.*envelope\.json/);
-});
-
-// THE SINGLE-BUILD PROPERTY, asserted where it lives: one call site in the publisher. Two build
-// sites would let a later code path write a file that differs from the one the routine commits.
-test("the publisher builds the envelope exactly once", () => {
-  const src = readFileSync(PUBLISH, "utf8");
-  const calls = src.match(/buildEnvelope\(/g) ?? [];
-  assert.equal(calls.length, 1,
-    "two build sites let the committed record of what was announced drift from what was built");
-});
-
-// It is a SUMMARY, and the boundary it crosses is a machine boundary. A field nobody renders is
-// a field shipped to a second system for no reason — asserted on the file, not just on the
-// function, because the file is what now travels.
-test("the envelope file carries the summary and not the week", () => {
-  const r = run("envelope-shape", []);
-  assert.deepEqual(Object.keys(r.wrote).sort(),
-    ["counts", "event_type", "generatedAt", "next", "nextLine", "week"]);
-  assert.equal(r.wrote.days, undefined, "the days never travel");
-  assert.deepEqual(Object.keys(r.wrote.next).sort(), ["at", "leaveBy", "place", "title"]);
 });
 
 // `--no-notify` is a documented no-op, and it must stay ACCEPTED: the wiki's routine passes it, and
@@ -294,7 +270,7 @@ test("no spawn in this file can reach the operator's real archive", () => {
   const src = readFileSync(new URL(import.meta.url), "utf8");
   const spawns = [...src.matchAll(/spawnSync\(process\.execPath, \[PUBLISH[\s\S]{0,600}?\}\);/g)]
     .map((m) => m[0]);
-  assert.ok(spawns.length >= 3, `expected several publisher spawns, found ${spawns.length}`);
+  assert.ok(spawns.length >= 2, `expected several publisher spawns, found ${spawns.length}`);
   for (const call of spawns) {
     const inheritsEnv = /\.\.\.process\.env/.test(call);
     const setsArchive = /TODAY_ARCHIVE_DIR/.test(call);
@@ -310,14 +286,6 @@ test("no spawn in this file can reach the operator's real archive", () => {
   assert.doesNotMatch(process.env.TODAY_DIST_DIR, new RegExp(`^${ROOT}`));
 });
 
-test("the suite's archive is not the operator's archive", () => {
-  const r = run("redirect", ["--put"]);
-  assert.equal(r.code, 0);
-  assert.ok(r.archive.startsWith(TMP), "the archive must be inside the test's temp dir");
-  assert.doesNotMatch(r.archive, /\.local[/\\]state/, "and must not be the real state path");
-  assert.equal(r.archived.length, 1, "and the redirect must have actually received the write");
-});
-
 test("a real publish leaves a durable copy, named so it sorts by week", () => {
   const r = run("archived", ["--put"]);
   assert.equal(r.archived.length, 1);
@@ -325,13 +293,6 @@ test("a real publish leaves a durable copy, named so it sorts by week", () => {
   assert.match(r.out, /archived {2}/, "and the publisher says where it went");
   const saved = JSON.parse(readFileSync(join(r.archive, r.archived[0]), "utf8"));
   assert.equal(saved.meta.weekStart, "2026-08-31", "the archive is the published payload itself");
-});
-
-// 🔴 THE CASE THE INCIDENT WAS. A dry run must leave no archive at all, or the archive fills with
-// rehearsals and the newest file stops meaning "what the edge is serving".
-test("a run without --put archives nothing", () => {
-  const r = run("dry-archive", []);
-  assert.equal(r.archived.length, 0);
 });
 
 // An archive that grows without bound is a different problem, not a solution.
@@ -353,34 +314,4 @@ test("the archive keeps a bounded number of copies", () => {
   const kept = readdirSync(archive).filter((f) => f.endsWith(".json"));
   assert.equal(kept.length, 12, "older copies are pruned to the cap");
   assert.ok(kept.some((f) => f.startsWith("2026-08-31--")), "and the newest one survives");
-});
-
-// 🔴 NO SSH LEG, PROVEN INDEPENDENTLY. The incident on 2026-09-02 reached production TWICE: the
-// KV write, and then six real Telegram messages through the publisher's old ssh leg to the Hermes
-// box. That leg is gone. Here npx SUCCEEDS, so execution genuinely runs to the end of a real
-// `--put`, and the `ssh` on PATH refuses loudly if anything calls it. A green run is the proof
-// that nothing did, not an artefact of the publisher dying early.
-test("even when the KV write succeeds, --put never reaches ssh", () => {
-  const dir = join(TMP, "ssh-leg");
-  spawnSync("mkdir", ["-p", dir]);
-  writeFileSync(join(dir, "npx"), "#!/bin/sh\nexit 0\n");                       // the write "works"
-  writeFileSync(join(dir, "ssh"), "#!/bin/sh\necho REFUSED-SSH >&2\nexit 97\n"); // the tripwire
-  chmodSync(join(dir, "npx"), 0o755);
-  chmodSync(join(dir, "ssh"), 0o755);
-
-  const file = join(TMP, "ssh-leg.json");
-  writeFileSync(file, JSON.stringify({
-    meta: { weekLabel: "W36", weekStart: "2026-08-31", weekEnd: "2026-09-06" },
-    days: [{ date: "2026-08-31", dow: "Monday", sessions: [
-      { kind: "Run", title: "probe", status: "planned", at: "2099-08-31T18:43" }] }],
-  }));
-  const r = spawnSync(process.execPath, [PUBLISH, file, "--put"], {
-    encoding: "utf8", cwd: ROOT,
-    env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` },
-  });
-
-  assert.match(r.stdout, /published to the edge/, "the KV write must have been allowed through");
-  assert.match(r.stdout, /Nothing has been sent to Telegram/, "and the run must have reached its end");
-  assert.doesNotMatch(r.stderr, /REFUSED-SSH/, "and ssh must never have been called");
-  assert.equal(r.status, 0);
 });

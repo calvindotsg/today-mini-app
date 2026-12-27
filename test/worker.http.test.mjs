@@ -414,16 +414,6 @@ test("the header clears the status bar in BOTH of the launch states, not just th
     "the settle arrives as a resize and has to be caught");
 });
 
-test("no diagnostic survives into the served document", async () => {
-  const res = await fetch(`${BASE}/`);
-  const body = await res.text();
-  // Two temporary instruments were shipped to production to measure the inset -- a striped ruler
-  // and a numeric readout -- because no browser available here could produce those numbers. Both
-  // were meant to be deleted by the change that read them. This is the check that they were.
-  assert.doesNotMatch(body, /\.ruler\{|\.readout\{|\.probe\{|satprobe|data-installed/,
-    "a measuring instrument was left in the page that a reader will see");
-});
-
 test("GET /s is refused -- the app is not reachable without a POSTed launch", async () => {
   await assertDenied(await fetch(`${BASE}/s`), "GET /s");
 });

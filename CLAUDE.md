@@ -10,7 +10,7 @@ cost a session.
 
 | Task | Command |
 |---|---|
-| Test | `npm test` (204 tests) — **serialised**, see below |
+| Test | `npm test` (191 tests) — **serialised**, see below |
 | Merge gate | `./gate` (CI's PR checks, one command); last line `GATE <passed>/<total> failed=<n> notrun=<n> needs-calvin=<reason\|none>` |
 | Auth suite only | `npm run test:auth` (Telegram) · `npm run test:web` (browser/PWA) |
 | Dev server | `npm run dev` |

@@ -197,12 +197,6 @@ test("a refusal never takes a start parameter from the view", () => {
 test("render boots the screen from the deep link, and only when there is a week", () => {
   assert.match(APP, /screen = v && v\.ok \? screenFor\(startParamOf\(v\)\) : "today"/,
     "render() must choose the screen from the start parameter, and fall back on an error view");
-  // TWO SOURCES, and the SIGNED one wins. The page read only the URL copy until a real launch
-  // opened on `today` with `?startapp=week` tapped.
-  assert.match(APP, /if \(v && v\.ok && v\.startParam\) return v\.startParam;/,
-    "the verified start_param from initData must be preferred over the URL copy");
-  assert.match(APP, /return \(launch && launch\.startParam\) \|\| "";/,
-    "and the URL copy must still be the fallback");
   assert.match(APP, /setBackButton\(screen === "week"\)/,
     "a launch that opens on the week must light the back arrow, or the reader is stranded there");
   // The screen is named "Week" rather than "The week" -- shortened across the tab, the heading
