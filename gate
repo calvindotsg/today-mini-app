@@ -124,7 +124,8 @@ if applies linux; then
     line="$(grep '^needs-calvin=' "$LOG/rules" | tail -1)"
     case "$rc" in
       0) passed=$((passed + 1)); echo "ok     needs-calvin rules ($line)" ;;
-      1) passed=$((passed + 1)); echo "ok     needs-calvin rules, waiting on Calvin ($line)" ;;
+      1) passed=$((passed + 1)); echo "ok     needs-calvin rules, a lost deny rule or a changed hook is his ($line)" ;;
+      3) failed=$((failed + 1)); echo "FAIL   needs-calvin rules (blocked by a rule: fix the change)" ;;
       *) failed=$((failed + 1)); echo "FAIL   needs-calvin rules (cannot decide)" ;;
     esac
     sed 's/^/       /' "$LOG/rules"
