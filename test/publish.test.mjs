@@ -389,6 +389,29 @@ test("a session that is not training is exempt, and the exemption is REPORTED", 
   assert.match(r.out, /1 exempt by kind/);
 });
 
+test("a session word the wiki lists as leaving no record is exempt too: Check, Commitment, Pickup", () => {
+  // The wiki's kinds.py is the one list; NOT_TRAINING copies it. W43's "Check 18:00" and W42's
+  // "Pickup 05:45" carry no place, and the publisher must not ask them for one.
+  for (const kind of ["Check 18:00", "Commitment · estate", "Pickup 05:45"]) {
+    const ws = weekState();
+    delete ws.days[0].sessions[0].place;
+    ws.days[0].sessions[0].kind = kind;
+    const r = publishStrict(ws, `floor-exempt-${kind.split(" ")[0].toLowerCase()}`);
+    assert.equal(r.code, 0, `${kind}: ${r.err}`);
+    assert.match(r.out, /1 exempt by kind/, kind);
+  }
+});
+
+test("numbers is counted and never refused, because a gym class publishes none", () => {
+  // ⚠️ A FLOOR THAT DOES NOT TOLERATE A LEGITIMATE GAP IS A CEILING'S MIRROR IMAGE. Two BFT
+  // classes in the live corpus publish no load or percentage at all, so `numbers` at 7/9 is
+  // correct rather than a defect. It is reported so a person can judge it, and never enforced.
+  const ws = weekState();
+  const r = publishStrict(ws, "floor-numbers");
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /numbers\s+0\/1\s+counted, never refused/);
+});
+
 // ══ the give-way floor ═══════════════════════════════════════════════════════════════════════
 // 🔴 A LADDER WITH NO FLOOR TELLS THE BOX WHAT TO SACRIFICE AND NEVER SAYS WHERE TO STOP.
 // artifact-shape.md keeps "If something has to give" untouched because the Hermes box carries the

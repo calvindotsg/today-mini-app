@@ -236,6 +236,7 @@ test("a run with no flags still writes the envelope, because that is the unatten
   assert.ok(r.wrote, "dist/envelope.json must exist after a no-flag run");
   // The file crosses to another machine: a summary, never the days.
   assert.deepEqual(Object.keys(r.wrote).sort(), ["counts", "event_type", "generatedAt", "next", "nextLine", "week"]);
+  assert.deepEqual(Object.keys(r.wrote.next).sort(), ["at", "leaveBy", "place", "title"]);
   assert.equal(r.wrote.event_type, "week_published");
   assert.equal(r.wrote.week.start, "2026-08-31");
   assert.equal(r.wrote.next.title, "6 km with Bryan");
