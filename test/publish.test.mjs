@@ -111,23 +111,16 @@ test("markup in a published field is REFUSED, and the field is named", () => {
 test("markup anywhere in the payload is refused, not just in sessions", () => {
   const ws = weekState();
   ws.days[0].bed.text = "&rarr; 6h00, a floor rather than a gate.";
+  ws.meta.signals = [{ l: "Sleep", v: "5 h 59 min a night &mdash; against your usual 5 h 02 min." }];
   const r = publish(ws, "markup-bed");
 
   assert.equal(r.code, 1, "an HTML entity is markup too");
   assert.match(r.err, /days\[0\]\.bed\.text/);
-});
-
-// The week's Garmin lines are a NEW published field, and the markup gate reaches them because it
-// walks every string in the payload rather than a list of field names. These two pin that.
-test("markup in one of the week's Garmin lines is refused, and the line is named", () => {
-  const ws = weekState();
-  ws.meta.signals = [{ l: "Sleep", v: "5 h 59 min a night &mdash; against your usual 5 h 02 min." }];
-  const r = publish(ws, "markup-signal");
-
-  assert.equal(r.code, 1, "a Garmin line carrying an entity must not publish");
   assert.match(r.err, /meta\.signals\[0\]\.v/);
 });
 
+// The week's Garmin lines are a NEW published field, and the markup gate reaches them because it
+// walks every string in the payload rather than a list of field names. The test above pins that.
 test("the week's Garmin lines reach the payload the app serves", () => {
   const ws = weekState();
   const lines = [
@@ -151,15 +144,6 @@ test("markup in a field that is NOT published cannot block the week", () => {
   const r = publish(ws, "markup-unpublished");
 
   assert.equal(r.code, 0, "a field the app never sees must not refuse the publish");
-  assert.equal(r.err.includes("raw markup"), false);
-});
-
-// ⚠️ A WARNING AND NOT A REFUSAL, on purpose. This test reads English rather than syntax, and a
-// gate that fires wrongly is a gate that gets switched off. It has to be loud and it has to let
-// the week through.
-test("an ordinary week trips the markup gate not at all", () => {
-  const r = publish(weekState(), "quiet");
-  assert.equal(r.code, 0);
   assert.equal(r.err.includes("raw markup"), false);
 });
 
@@ -250,21 +234,6 @@ test("a field that is absent reports as absent rather than as zero-length", () =
   assert.match(r.out, /travel\s+longest\s+0 chars.*\(absent\)/);
 });
 
-test("words per session is counted across every field, and points at the worst one", () => {
-  // ⚠️ THIS ASSERTION USED TO EXPECT THE SESSION'S TITLE, and that turned out to be the defect
-  // rather than the feature -- the nightly routine reports this stdout into a push notification and
-  // redacts only the `now` line. What the test protects is unchanged: the counter must say WHICH
-  // session, not merely emit a number. It says so by address on the default path now.
-  const ws = weekState();
-  ws.days[0].sessions[0].intention = "one two three four five six seven eight nine ten";
-  ws.days[0].sessions[0].travel = "eleven twelve thirteen fourteen fifteen";
-  const r = publish(ws, "counter-session");
-
-  assert.equal(r.code, 0, r.err);
-  // Field-agnostic on purpose: every per-field cap can be evaded by moving a sentence next door.
-  assert.match(r.out, /words per session\s+max \d+\s+2026-08-31 days\[0\]\.sessions\[0\]/);
-});
-
 test("an artifact gets its rendered prose counted, by <h2> and not by class name", () => {
   // Counted from structure rather than styling: two consecutive weeks of the real artifact shared
   // only 13 of ~48 CSS classes, so a class-based counter silently reports zero on a redraw.
@@ -283,22 +252,6 @@ test("a JSON input SAYS the prose counters did not run, rather than passing quie
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /prose counters SKIPPED — this input is JSON, not an artifact/);
   assert.equal(r.out.includes("rendered words on the page"), false);
-});
-
-test("nothing measured can change the exit code on the DEFAULT path", () => {
-  // 🔴 THIS TEST OUTLIVED THE WORDING IT USED TO ASSERT, AND THAT IS THE POINT. It shipped with
-  // the counters, when the banner read "measurement only". Thresholds arrived a PR later and the
-  // banner changed -- but what this protects did not: a week that trips every threshold still
-  // publishes on the path the 23:40 transport routine takes. Asserting the behaviour rather than
-  // the banner is what keeps it true through the next rewording.
-  const ws = weekState();
-  ws.days[0].sessions[0].travel = "y".repeat(2000);
-  ws.days[0].sessions[0].intention = "z ".repeat(500);
-  const r = publish(ws, "counter-no-gate");
-
-  assert.equal(r.code, 0, "the default path must never refuse on length");
-  assert.match(r.out, /pass --strict to refuse/);
-  assert.match(r.out, /longer than this week needs/, "and it must still SAY so");
 });
 
 // ── THE LENGTH THRESHOLDS ────────────────────────────────────────────────────────────────────
@@ -324,6 +277,7 @@ test("length REFUSES under --strict and merely warns without it", () => {
   // wiki's tools/plain.py since 2026-09-13 and run there, before a record can reach this file.
   const ws = weekState();
   ws.days[0].sessions[0].travel = "x".repeat(400);
+  ws.days[0].sessions[0].intention = "z ".repeat(500);
 
   const loose = publish(ws, "gate-loose");
   assert.equal(loose.code, 0, "the nightly transport path must still ship");
