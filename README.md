@@ -4,7 +4,8 @@
 [![Last commit](https://img.shields.io/github/last-commit/calvindotsg/today-mini-app/main?label=last%20commit)](https://github.com/calvindotsg/today-mini-app/commits/main/)
 [![License](https://img.shields.io/github/license/calvindotsg/today-mini-app)](./LICENSE)
 
-Hi, I am Calvin. I run and ride before sunrise, and a training assistant writes my week as a
+A Telegram Mini App at today.calvin.sg that shows what’s on today and what time I leave.
+I am Calvin. I run and ride before sunrise, and a training assistant writes my week as a
 Claude artifact. This is the one screen that answers the only question I have at 6am, from inside
 my chat with [@weekly_cards_bot](https://t.me/weekly_cards_bot): **what's on today, and what time do
 I leave.**
