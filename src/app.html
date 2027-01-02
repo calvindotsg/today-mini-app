@@ -1092,7 +1092,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
     return (dow ? dow + " " : "") + String(Number(d[3])) + " " + months[Number(d[2]) - 1];
   }
 
-  /** "2027-03-28" -> "Sun 28 March". Read as UTC on both sides, so the weekday is the date's own. */
+  /** "2026-08-30" -> "Sun 30 August". Read as UTC on both sides, so the weekday is the date's own. */
   function dateWords(iso) {
     var d = new Date(iso + "T00:00:00Z");
     if (isNaN(d.getTime())) return iso;
