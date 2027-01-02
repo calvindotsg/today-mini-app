@@ -69,7 +69,8 @@ pick, the same evening); the name is an `aria-label`, so it stays at both sizes.
 
 ⚠️ **Judge the glass in a browser that draws it.** Playwright's headless Chromium lays the blur over
 the sharp text, and its headless WebKit draws no blur at all (both measured 2 Jan 2027). Full Chrome
-with its graphics chip draws it right. An iPhone is the last word.
+with its graphics chip draws it right, and so does a `WKWebView` window on a Mac when the window
+itself is captured. An iPhone is the last word.
 
 🔴 **`renderNav` hides the bar on `!view.ok` and NOTHING ELSE**, and that line is load-bearing in two
 directions. Apple: *"Don't disable or hide tab bar buttons, even when their content is unavailable…

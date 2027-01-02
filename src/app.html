@@ -441,8 +441,8 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 .navbar[hidden]{display:none}
 /* THE SCROLL EDGE EFFECT. Apple draws it for its own bars and asks a custom bar to add it. The page
    fades into its own ground before it meets the pill. Not a scrim: both stops are --background.
-   A FADE AND NO BLUR. A blur here put the lines beside the pill out of focus, and on his iPhone he
-   asked for the plain fade back (2 Jan 2027). One height at both pill sizes, so it never jumps. */
+   A FADE AND NO BLUR. A blur here put the lines beside the pill out of focus. It was tried on an
+   iPhone and turned down for the plain fade (2 Jan 2027). One height at both pill sizes, so it never jumps. */
 .navbar::before{
   content:""; position:fixed; left:0; right:0; bottom:0; height:calc(5.25rem + var(--nav-inset)); z-index:-1;
   background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 82%, transparent) 45%, transparent 100%);

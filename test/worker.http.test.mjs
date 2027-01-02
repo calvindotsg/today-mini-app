@@ -376,7 +376,7 @@ test("the bar keeps its scroll edge effect, which is not decoration", async () =
   // wrong in at least one theme besides.
   assert.doesNotMatch(body.slice(body.indexOf(".navbar::before{"), body.indexOf(".navbar .pill{")),
     /#[0-9a-fA-F]{6}|rgba?\(/, "the effect must be built from --background, never a literal scrim");
-  // His words on his iPhone, 2 Jan 2027: the blur beside the pill goes, the plain fade comes back.
+  // Tried on an iPhone, 2 Jan 2027: a blur beside the pill was turned down for the plain fade.
   assert.doesNotMatch(body, /\.navbar::(?:before|after)\{[^}]*backdrop-filter/, "the page fades under the pill, it does not blur");
 });
 
