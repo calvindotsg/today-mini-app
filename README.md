@@ -210,7 +210,7 @@ record. With the flag, a `planned` session whose time has passed and which has a
 the **same class on the same date** in `<wiki-root>/raw/strava/` is published as `done`. That is
 the whole of it, on purpose: it never writes `missed` (a missing record means *not yet ingested*
 until a person says otherwise), it never touches a session still to come, it changes nothing but
-the status, and a session with no Strava class — a race-pack collection, a dinner — is left alone
+the status and the distance done, and a session with no Strava class — a race-pack collection, a dinner — is left alone
 and named in the report, because no instrument can see it. The match is the one the wiki's own
 `scripts/reconcile.py` makes; the flag is arithmetic on completed activities, which is the routine's
 job, and not a judgement, which is not.

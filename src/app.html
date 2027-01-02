@@ -1108,9 +1108,9 @@ details[open] > summary .disc{transform:rotate(90deg)}
     return b;
   }
 
-  // A SESSION'S FIGURES, DRAWN ONCE FOR BOTH SCREENS. `numbers` is `{v, l}[]` and is published
-  // with no per-element filtering (CONTRACT.md records that as a known gap), so every entry is
-  // checked here rather than trusted: an entry without a string `v` is dropped, and a list that
+  // A SESSION'S FIGURES, DRAWN ONCE FOR BOTH SCREENS. `numbers` is `{v, l}[]`. `reduce.js`
+  // checks each entry, and a payload from an older publisher may still be the live one, so it is
+  // checked here too: an entry without a string `v` is dropped, and a list that
   // yields nothing produces no <ul> rather than an empty one. Returns a fragment, so the caller
   // can append unconditionally and an absent `numbers` costs nothing.
   //
@@ -1756,8 +1756,11 @@ details[open] > summary .disc{transform:rotate(90deg)}
   // THE ONE SENTENCE THIS SCREEN LEADS WITH: what the week asks, and whether the goals hold. A week that
   // says nothing about goals is called what the tab that opened it is called.
   function weekSentence(g) {
-    if (!g || !GOAL_WORDS[g.status]) return "Week";
-    return (g.plannedKm ? "This week is " + fmtKm(g.plannedKm) + " km. " : "") + GOAL_WORDS[g.status];
+    if (!g) return "Week";
+    var said = [];
+    if (g.plannedKm) said.push("This week is " + fmtKm(g.plannedKm) + " km.");
+    if (GOAL_WORDS[g.status]) said.push(GOAL_WORDS[g.status]);
+    return said.join(" ") || "Week";
   }
 
   function renderRecovery() {
@@ -1811,7 +1814,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
       for (var j = 0; j < w.never.length; j++) {
         var never = add(ul, el("li"));
         add(never, el("b", null, "Never: "));
-        never.appendChild(document.createTextNode(w.never[j].charAt(0).toLowerCase() + w.never[j].slice(1)));
+        never.appendChild(document.createTextNode(w.never[j].replace(/^[A-Z](?![A-Z])/, function (c) { return c.toLowerCase(); })));
       }
     }
     return s;

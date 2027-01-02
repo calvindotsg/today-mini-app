@@ -104,16 +104,19 @@ function buildGoals(meta) {
 
 /**
  * What goes first when the week gets full. A session leaves the list once it can no longer be dropped:
- * its day is over, or today's start has passed. `what` may be shorter than the session's title, so an
+ * its day is over, today's start has passed, or the plan already skips it.
+ * `what` may be shorter than the session's title, so an
  * entry that names no session of today stays until the last of them has started.
  */
 function buildGiveWay(giveWay, days, today, now) {
   if (!giveWay || typeof giveWay !== "object") return null;
   const open = (e) => {
     if (!e) return false;
-    if (e.date !== today) return !e.date || e.date > today;
-    const all = days.find((d) => d.date === today)?.sessions ?? [];
+    if (!e.date) return true;
+    if (e.date < today) return false;
+    const all = days.find((d) => d.date === e.date)?.sessions ?? [];
     const named = all.filter((s) => s.title === e.what);
+    if (e.date > today) return !named.length || named.some((s) => s.status === "planned");
     const left = named.length ? named : all;
     return !left.length || left.some((s) => s.status === "planned" && (!s.at || s.at > now));
   };

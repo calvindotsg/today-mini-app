@@ -718,6 +718,10 @@ test("--reconcile joins ride legs and a warm-up as the wiki does, and stops at t
   // With the near one gone, the run that ended 50 minutes earlier must not take its place.
   const far = wikiWith(records.filter((r) => r.id !== 900015), "legs-far");
   assert.equal(publishReconciled(ws, far, "legs-far").payload.days[0].sessions[1].doneKm, 6);
+  // A warm-up that starts on time is nearer the plan than the run it belongs to. The longer overlap wins.
+  const late = [ran(900018, "Run", "18:00", 1, 10), ran(900019, "Run", "18:12", 6, 40)];
+  const evening = weekAround([planned("Run · 18:00", "Easy run", "18:00", { sport: "run", until: `${YESTERDAY}T19:00` })]);
+  assert.equal(publishReconciled(evening, wikiWith(late, "legs-late"), "legs-late").payload.days[0].sessions[0].doneKm, 7);
 });
 
 test("the week's run km counts unplanned runs in its dates, and nothing else", () => {

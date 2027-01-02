@@ -230,8 +230,8 @@ try {
 // globbing both would count one session twice, and a doubled morning reads like a real one.
 //
 // ⚠️ WHAT THIS NEVER DOES: mark `missed`, touch a session still to come, change the plan's own figures
-// or prose, or consume one record for two sessions. A record matches at most one session, the nearest by start
-// time and within three hours; the leftovers are printed, not decided.
+// or prose, or consume one record for two sessions. A record matches at most one session, the one it
+// overlaps longest, and starts within three hours of it; the leftovers are printed, not decided.
 const kindWord = (s) => String(s.kind || "").trim().split(/[\s·|,-]+/)[0].toLowerCase();
 const RECORD_CLASS = {
   run: new Set(["Run", "TrailRun"]),
@@ -315,23 +315,26 @@ function reconcileAgainstRecords(payload, records, nowMs) {
       if (!s.at || !["planned", "done"].includes(s.status)) continue;
       const endMs = s.until ? naiveSgt(s.until) : naiveSgt(s.at) + 2 * 3600_000;
       if (s.status === "planned" && endMs > nowMs) continue;   // still to come, or under way: not ours
-      const v = { s, path: `days[${di}].sessions[${si}]`, date: day.date, title: s.title, cls: classOfSession(s), atMs: naiveSgt(s.at) };
+      const v = { s, path: `days[${di}].sessions[${si}]`, date: day.date, title: s.title, cls: classOfSession(s), atMs: naiveSgt(s.at),
+        untilMs: s.until ? naiveSgt(s.until) : naiveSgt(s.at) + 90 * 60_000 };
       // A session already `done` is here for its distance, and so that it holds on to its own record.
       if (v.cls) past.push(v);
       else if (s.status === "planned") unseen.push(v);
     }
   }
-  // Nearest pair first, across the whole week, so a record beside two sessions goes to the one it
-  // is closest to rather than the one the artifact happens to list first.
+  // The longest overlap with the session's own window first, and the nearest start on a tie, across the
+  // whole week. This is the wiki's rule (kinds.py: pick_record). The nearest start alone gives a run
+  // whose warm-up began on time the warm-up's distance.
   const pairs = [];
   for (const v of past) {
     for (const r of records) {
       if ((r.cls !== v.cls && !alsoTakes(v.s, r.sport)) || r.date !== v.date) continue;
       const gap = Math.abs(r.startMs - v.atMs);
-      if (gap <= MATCH_WINDOW_MS) pairs.push({ v, r, gap });
+      const overlap = Math.max(0, Math.min(r.endMs, v.untilMs) - Math.max(r.startMs, v.atMs));
+      if (gap <= MATCH_WINDOW_MS) pairs.push({ v, r, gap, overlap });
     }
   }
-  pairs.sort((a, b) => a.gap - b.gap);
+  pairs.sort((a, b) => b.overlap - a.overlap || a.gap - b.gap);
   const flipped = [], matched = new Map(); // session entry -> its record
   for (const { v, r } of pairs) {
     if (r.used || matched.has(v)) continue;

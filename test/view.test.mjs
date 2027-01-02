@@ -562,6 +562,11 @@ test("a session leaves the give-way list once it can no longer be dropped", () =
   assert.deepEqual(order("2026-08-25T19:00"), ["Gym", "Mobility"], "the swim has started; the later walk does not keep it");
   assert.deepEqual(order("2026-08-25T09:00", "done"), ["Gym", "Mobility"], "a swim already done cannot be dropped");
 
+  const gym = (status) => buildView(payload([...days("planned"), day("2026-08-26", "Wednesday", [sess({ title: "Gym", at: "2026-08-26T07:00", status })])],
+    { giveWay }), SGT("2026-08-25T09:00")).week.giveWay.order;
+  assert.deepEqual(gym("skipped_by_design"), ["Easy swim", "Mobility"], "tomorrow's gym is already off the plan");
+  assert.deepEqual(gym("planned"), ["Easy swim", "Gym", "Mobility"]);
+
   const end = buildView(payload([], { giveWay }), SGT("2026-08-31T09:00")).week.giveWay;
   assert.equal(end.last, null);
   assert.deepEqual(end.never, ["Run twice in a day"], "never has no date, so it stays");
