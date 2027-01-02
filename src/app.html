@@ -489,12 +489,9 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 .gauge{margin:0 0 1.75rem 0}
 .gauge .scale{display:block; margin-bottom:.5rem; font-size:1rem}
 .gauge .scale b{font-weight:600; font-variant-numeric:tabular-nums}
-.gauge .bar{display:block; height:2px; background:var(--progress-track); overflow:hidden}
-.gauge .bar i{display:block; height:2px; background:var(--progress-fill)}
 .gauge .step{color:var(--quiet); font-size:1rem; margin:.5rem 0 0 0}
 /* A quantity nobody published is drawn as an ABSENCE and named, never as a zero-length bar --
    a measured zero and an unmeasured value are different facts and only the undrawn one can say so. */
-.gauge .absent{color:var(--quiet); font-size:1rem; margin:.5rem 0 0 0}
 
 .day{padding:1.125rem 0 0 0; border-top:1px solid var(--card-border)}
 .day:first-of-type{border-top:0; padding-top:0}
@@ -1367,31 +1364,15 @@ details[open] > summary .disc{transform:rotate(90deg)}
       return g;
     }
 
-    // THE SCALE IS NAMED IN WORDS BEFORE THE BAR. A length means nothing until the reader knows
-    // what it is measured against, and a target and a set's largest member are two different
-    // pictures drawn identically.
+    // Words only. The bar on this screen means run against planned, and one picture gets one meaning.
     add(scale, el("b", null, fmtKm(v.plannedKm) + " km"));
-    if (typeof v.fraction !== "number") {
-      // Drawn as an ABSENCE and named. A ceiling nobody published and a week at 0% of its ceiling
-      // are different facts, and only the undrawn bar can tell them apart.
-      scale.appendChild(document.createTextNode(" planned."));
-      add(g, scale);
-      add(g, el("p", "absent", "This plan does not say the most to run this week."));
-      return g;
+    scale.appendChild(document.createTextNode(" planned."));
+    if (typeof v.ceilingKm === "number") {
+      scale.appendChild(document.createTextNode(" The most to run this week is "));
+      add(scale, el("b", null, fmtKm(v.ceilingKm) + " km"));
+      scale.appendChild(document.createTextNode("."));
     }
-    scale.appendChild(document.createTextNode(" planned. The most to run this week is "));
-    add(scale, el("b", null, fmtKm(v.ceilingKm) + " km"));
-    scale.appendChild(document.createTextNode("."));
     add(g, scale);
-
-    var bar = el("span", "bar");
-    var fill = el("i");
-    // CSSOM, not a style attribute: the CSP carries a nonce and no 'unsafe-inline', which forbids
-    // a parsed style="" but does not reach a property set through the object model.
-    fill.style.width = Math.max(0, Math.min(1, v.fraction)) * 100 + "%";
-    add(bar, fill);
-    add(g, bar);
-
     if (typeof v.priorWeekKm === "number") add(g, el("p", "step", "Last week was " + fmtKm(v.priorWeekKm) + " km."));
     return g;
   }
@@ -1428,7 +1409,8 @@ details[open] > summary .disc{transform:rotate(90deg)}
     var what = el("p", "what");
     if (s.sport === "run" || s.sport === "ride") what.appendChild(sportMark(s.sport));
     add(what, el("span", null, s.title));
-    if (s.statusWord) add(what, el("span", "status", s.statusWord));
+    // "42.3 km done" below says it. Beside the title, "60 km done" read as the distance ridden.
+    if (s.statusWord && typeof s.doneKm !== "number") add(what, el("span", "status", s.statusWord));
     add(body, what);
 
     // What was done is a fact about the session, not something to do, so it prints on today's row too.
