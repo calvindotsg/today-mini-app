@@ -221,7 +221,9 @@ body{
 /* TWO SIZES UNDER THE HEADINGS: 1rem for anything that is read, .875rem for a label of a word or two.
    This screen is read standing, at arm's length, so nothing smaller is drawn.
    `.mc` names a value INLINE, by weight alone. */
-.mc{font-weight:700}
+.mc{font-weight:600}
+p,li{text-wrap:pretty}
+h1,h2{text-wrap:balance}
 
 header{display:flex; flex-wrap:wrap; gap:.25rem 1rem; align-items:baseline; margin-bottom:1.75rem}
 header .week{color:var(--quiet); font-size:1rem}
@@ -436,10 +438,24 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
   width:1.375rem; height:1.375rem; display:block; flex:none;
   fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
 }
+@media (hover: hover){
+  .navbar .chip:hover{background:var(--fill); color:var(--text)}
+}
+.navbar .chip:active{background:var(--hairline); color:var(--text)}
 /* The current screen is told by a ground and a weight, never by colour alone. */
 .navbar .chip[aria-current=page]{background:var(--fill); color:var(--text); font-weight:700}
+@media (hover: hover){
+  .navbar .chip[aria-current=page]:hover{background:color-mix(in srgb, var(--text) 12%, transparent)}
+}
+.navbar .chip[aria-current=page]:active{background:var(--hairline)}
 @media (forced-colors: active){
   .navbar .chip[aria-current=page]{forced-color-adjust:none; background:Highlight; color:HighlightText}
+}
+
+/* On paper nothing can be opened, so a past day prints what it holds, and the bar stays off. */
+@media print{
+  details::details-content{content-visibility:visible; display:block; block-size:auto}
+  .navbar{display:none}
 }
 
 /* ── the skeleton ──────────────────────────────────────────────────────────────────────────
@@ -461,10 +477,7 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    is a single card: the reader is scanning seven days rather than reading one number, so nothing
    here is allowed to compete with `.clock` for weight -- the two screens share a palette and a
    type ramp, not a hierarchy. */
-/* The week screen's own name. It is an `h1` -- one per screen -- so the ramp above already sets
-   it; the ONLY thing that differs is the space beneath, because the Kiprun line belongs to this
-   heading rather than to the gauge. Restating the ramp here would be a second copy of a size that
-   is already decided, and this rule was briefly written as `h2.weekhead`, which matched nothing. */
+/* The week's one sentence. It is the `h1`, so the ramp above sets its size. */
 .weekhead{margin:0 0 1.5rem 0}
 .race{color:var(--quiet); font-size:1rem; margin:0 0 1.5rem 0}
 
@@ -591,6 +604,7 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 .gives li::marker{font-variant-numeric:tabular-nums; color:var(--quiet)}
 /* "Never" is not a step in the order, so a rule stands between them. */
 .never{margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--card-border)}
+.part h2 + .never{margin-top:0; padding-top:0; border-top:0}
 .never ul{list-style:none; margin:0; padding:0}
 .never li{overflow-wrap:anywhere}
 .never li + li{margin-top:.25rem}
@@ -1362,12 +1376,12 @@ details[open] > summary .disc{transform:rotate(90deg)}
       // are different facts, and only the undrawn bar can tell them apart.
       scale.appendChild(document.createTextNode(" planned."));
       add(g, scale);
-      add(g, el("p", "absent", "No ceiling is published for this week, so there is nothing to measure it against."));
+      add(g, el("p", "absent", "This plan does not say the most to run this week."));
       return g;
     }
-    scale.appendChild(document.createTextNode(" planned, of a "));
+    scale.appendChild(document.createTextNode(" planned. The most to run this week is "));
     add(scale, el("b", null, fmtKm(v.ceilingKm) + " km"));
-    scale.appendChild(document.createTextNode(" ceiling."));
+    scale.appendChild(document.createTextNode("."));
     add(g, scale);
 
     var bar = el("span", "bar");
@@ -1378,18 +1392,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
     add(bar, fill);
     add(g, bar);
 
-    // The number is printed as well as drawn. A bar is a shape, and the reader who cannot resolve
-    // the shape is the reader who most needs the value.
-    var pct = Math.round(v.fraction * 1000) / 10;
-    var step = el("p", "step");
-    step.appendChild(document.createTextNode(
-      pct + "% of the ceiling" + (v.fraction > 1 ? " — over it." : ".")));
-    if (typeof v.stepPct === "number") {
-      var d = Math.round(v.stepPct * 10) / 10;
-      step.appendChild(document.createTextNode(
-        " " + (d >= 0 ? "Up " : "Down ") + Math.abs(d) + "% on last week's " + fmtKm(v.priorWeekKm) + " km."));
-    }
-    add(g, step);
+    if (typeof v.priorWeekKm === "number") add(g, el("p", "step", "Last week was " + fmtKm(v.priorWeekKm) + " km."));
     return g;
   }
 
@@ -1699,8 +1702,10 @@ details[open] > summary .disc{transform:rotate(90deg)}
   function renderGiveWay(w) {
     if (!w) return null;
     var s = part("What gives way");
-    if (w.order.length || w.last) {
-      add(s, el("p", null, "If the week gets full, drop them in this order."));
+    if (!w.order.length && w.last) {
+      add(s, el("p", null, "Nothing is left to drop. Keep the last one: " + w.last + "."));
+    } else if (w.order.length) {
+      add(s, el("p", null, "If the week gets full, drop these, starting with 1."));
       var ol = add(s, el("ol", "gives"));
       for (var i = 0; i < w.order.length; i++) add(ol, el("li", null, w.order[i]));
       if (w.last) {

@@ -102,10 +102,21 @@ function buildGoals(meta) {
   };
 }
 
-/** What goes first when the week gets full. A session leaves the list when its day is over. */
-function buildGiveWay(giveWay, today) {
+/**
+ * What goes first when the week gets full. A session leaves the list once it can no longer be dropped:
+ * its day is over, or today's start has passed. `what` may be shorter than the session's title, so an
+ * entry that names no session of today stays until the last of them has started.
+ */
+function buildGiveWay(giveWay, days, today, now) {
   if (!giveWay || typeof giveWay !== "object") return null;
-  const open = (e) => Boolean(e) && (!e.date || e.date >= today);
+  const open = (e) => {
+    if (!e) return false;
+    if (e.date !== today) return !e.date || e.date > today;
+    const all = days.find((d) => d.date === today)?.sessions ?? [];
+    const named = all.filter((s) => s.title === e.what);
+    const left = named.length ? named : all;
+    return !left.length || left.some((s) => s.status === "planned" && (!s.at || s.at > now));
+  };
   const order = (giveWay.order ?? []).filter(open).map((e) => e.what);
   const last = open(giveWay.last) ? giveWay.last.what : null;
   const never = giveWay.never ?? [];
@@ -122,7 +133,7 @@ function sessionKey(date, index) {
  * the same rule the Now slot follows and for the same reason: the payload carries seven days, and
  * which of them is "today" is a fact about when it is READ, never about when it was published.
  */
-function buildWeek(meta, days, today) {
+function buildWeek(meta, days, today, now) {
   const volume = {
     plannedKm: meta.plannedKm ?? null,
     ceilingKm: meta.ceilingKm ?? null,
@@ -131,13 +142,9 @@ function buildWeek(meta, days, today) {
     // measured at 0% of its ceiling are different facts; leaving the bar undrawn is the only way
     // the picture can tell them apart.
     fraction: null,
-    stepPct: null,
   };
   if (Number.isFinite(volume.plannedKm) && Number.isFinite(volume.ceilingKm) && volume.ceilingKm > 0) {
     volume.fraction = volume.plannedKm / volume.ceilingKm;
-  }
-  if (Number.isFinite(volume.plannedKm) && Number.isFinite(volume.priorWeekKm) && volume.priorWeekKm > 0) {
-    volume.stepPct = ((volume.plannedKm - volume.priorWeekKm) / volume.priorWeekKm) * 100;
   }
 
   const weekDays = days.map((day) => {
@@ -192,7 +199,7 @@ function buildWeek(meta, days, today) {
     days: weekDays,
     volume,
     goals: buildGoals(meta),
-    giveWay: buildGiveWay(meta.giveWay, today),
+    giveWay: buildGiveWay(meta.giveWay, days, today, now),
   };
 }
 
@@ -250,7 +257,7 @@ export function buildView(payload, nowMs) {
     emptyReason: null,
     // The second screen. Built unconditionally, because the week is worth reading on exactly the
     // days the Now slot has nothing to say -- a rest day, or an evening when everything is done.
-    week: buildWeek(meta, days, today),
+    week: buildWeek(meta, days, today, sgtNow(nowMs).toISOString().slice(0, 16)),
   };
 
   // Today and the next two days, by date -- not by position, because a payload is not required
