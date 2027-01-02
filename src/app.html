@@ -1222,7 +1222,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
     if (view.afterToday.next) add(root, renderAfterToday(view.afterToday));
 
     var f = el("footer", "credit", view.plannedKm
-      ? view.weekLabel + " · " + view.plannedKm + " km planned" + (view.ceilingKm ? " of a " + view.ceilingKm + " km ceiling" : "")
+      ? view.weekLabel + " · " + view.plannedKm + " km planned" + (view.ceilingKm ? ", " + view.ceilingKm + " km at most" : "")
       : view.weekLabel);
     add(root, f);
   }
