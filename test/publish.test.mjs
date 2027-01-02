@@ -520,7 +520,7 @@ function wikiWith(records, name) {
   mkdirSync(join(root, "raw", "strava"), { recursive: true });
   for (const r of records) {
     writeFileSync(join(root, "raw", "strava", r.file ?? `${r.id}.json`),
-      JSON.stringify({ activity_id: String(r.id), sport: r.sport, start_local: r.start_local, distance_m: r.distance_m ?? 0 }));
+      JSON.stringify({ activity_id: String(r.id), sport: r.sport, start_local: r.start_local, distance_m: r.distance_m ?? 0, elapsed_s: r.elapsed_s }));
   }
   return root;
 }
@@ -662,4 +662,112 @@ test("--reconcile without a wiki root is a usage error, and prints titles only u
   assert.equal(cron.out.includes("Balanced 253"), false, "the default path prints no session title");
   const person = publishReconciled(week529(), root, "reconcile-names-person", ["--strict"]);
   assert.match(person.out, /days\[0\]\.sessions\[0\]\s+Balanced 253/);
+});
+
+// ── the distance done, and the words that are walks ─────────────────────────────────────────────
+//
+// Every figure, place and title here is invented.
+
+/** A week around yesterday, so the running total has dates to fall inside. */
+function weekAround(sessions) {
+  const ws = weekState({ days: [{ date: YESTERDAY, dow: "Friday", sessions }] });
+  Object.assign(ws.meta, { weekStart: YESTERDAY, weekEnd: TOMORROW });
+  return ws;
+}
+const ran = (id, sport, hhmm, km, minutes, date = YESTERDAY) =>
+  ({ id, sport, start_local: `${date}T${hhmm}:00`, distance_m: km * 1000, elapsed_s: minutes * 60 });
+const planned = (kind, title, hhmm, more = {}) =>
+  ({ kind, title, status: "planned", at: `${YESTERDAY}T${hhmm}`, until: `${YESTERDAY}T${hhmm}`, place: "East gate", oneRule: "Easy.", ...more });
+
+test("--reconcile writes the distance a run or ride recorded, also on a session already marked done", () => {
+  const ws = weekAround([
+    planned("Ride · 06:30", "Group ride", "06:30", { sport: "ride", numbers: [{ v: "60 km", l: "distance" }] }),
+    planned("Run · 18:00", "Easy run", "18:00", { sport: "run", status: "done" }),
+    planned("Walk · 21:00", "Evening walk", "21:00"),
+  ]);
+  const root = wikiWith([
+    ran(900001, "Ride", "06:40", 42.34, 90), ran(900002, "Run", "18:02", 6.06, 40), ran(900003, "Walk", "21:05", 3, 40),
+  ], "distance");
+  const r = publishReconciled(ws, root, "distance");
+  assert.equal(r.code, 0, r.err);
+  const [ride, run, walk] = r.payload.days[0].sessions;
+  assert.equal(ride.doneKm, 42.3);
+  assert.deepEqual(ride.numbers, [{ v: "60 km", l: "distance" }], "the plan's own figure stays beside it");
+  assert.equal(run.doneKm, 6.1, "a person marked it done; the distance is still Strava's");
+  assert.equal(walk.status, "done");
+  assert.equal("doneKm" in walk, false, "only runs and rides are measured by distance");
+});
+
+test("--reconcile joins ride legs and a warm-up as the wiki does, and stops at the same gaps", () => {
+  const ws = weekAround([
+    planned("Ride · 07:00", "Group ride", "07:00", { sport: "ride" }),
+    planned("Run · 18:00", "Easy run", "18:00", { sport: "run" }),
+  ]);
+  const records = [
+    ran(900011, "Ride", "06:30", 5, 20),     // ends 06:50, a leg out
+    ran(900012, "Ride", "07:00", 40, 120),   // the ride itself, to 09:00
+    ran(900013, "Ride", "09:59", 5, 20),     // 59 min later: a leg home
+    ran(900014, "Ride", "11:19", 9, 20),     // exactly 60 min after that: another ride
+    ran(900015, "Run", "17:40", 1, 10),      // ends 17:50, a warm-up
+    ran(900016, "Run", "18:00", 6, 40),
+    ran(900017, "Run", "17:00", 2, 10),      // ends 17:10, its own run
+  ];
+  const [ride, run] = publishReconciled(ws, wikiWith(records, "legs"), "legs").payload.days[0].sessions;
+  assert.equal(ride.doneKm, 50);
+  assert.equal(run.doneKm, 7);
+  // With the near one gone, the run that ended 50 minutes earlier must not take its place.
+  const far = wikiWith(records.filter((r) => r.id !== 900015), "legs-far");
+  assert.equal(publishReconciled(ws, far, "legs-far").payload.days[0].sessions[1].doneKm, 6);
+  // A warm-up that starts on time is nearer the plan than the run it belongs to. The longer overlap wins.
+  const late = [ran(900018, "Run", "18:00", 1, 10), ran(900019, "Run", "18:12", 6, 40)];
+  const evening = weekAround([planned("Run · 18:00", "Easy run", "18:00", { sport: "run", until: `${YESTERDAY}T19:00` })]);
+  assert.equal(publishReconciled(evening, wikiWith(late, "legs-late"), "legs-late").payload.days[0].sessions[0].doneKm, 7);
+});
+
+test("the week's run km counts unplanned runs in its dates, and nothing else", () => {
+  const ws = weekAround([planned("Run · 18:00", "Easy run", "18:00", { sport: "run" })]);
+  ws.meta.doneKm = 99; // a week may not state its own
+  ws.days[0].sessions[0].doneKm = 99;
+  const root = wikiWith([
+    ran(900021, "Run", "18:00", 6, 40), ran(900022, "TrailRun", "07:00", 4.5, 40),
+    ran(900023, "VirtualRun", "12:00", 5, 30), ran(900024, "Ride", "09:00", 30, 60),
+    ran(900025, "Run", "18:00", 8, 50, sgtDate(-9)),
+  ], "week-km");
+  assert.equal(publishReconciled(ws, root, "week-km").payload.meta.doneKm, 10.5);
+
+  const bare = publish(ws, "week-km-bare");
+  assert.equal(bare.code, 0, bare.err);
+  const out = JSON.parse(readFileSync(join(TMP, "dist", "payload.json"), "utf8"));
+  assert.equal("doneKm" in out.meta, false, "without the records there is no distance to state");
+  assert.equal("doneKm" in out.days[0].sessions[0], false);
+});
+
+test("stairs and a hike are walks, and only stairs also take a StairStepper", () => {
+  const ws = weekAround([
+    planned("Stairs · 06:00", "Stairs one", "06:00"), planned("Stairs · 10:00", "Stairs two", "10:00"),
+    planned("Hike · 14:00", "Hill path", "14:00"), planned("Walk · 20:00", "Evening walk", "20:00"),
+  ]);
+  const root = wikiWith([
+    ran(900031, "Walk", "06:05", 1, 30), ran(900032, "StairStepper", "10:05", 0, 30),
+    ran(900033, "Hike", "14:05", 5, 60), ran(900034, "StairStepper", "20:05", 0, 30),
+  ], "stairs");
+  const r = publishReconciled(ws, root, "stairs");
+  assert.deepEqual(r.payload.days[0].sessions.map((s) => s.status), ["done", "done", "done", "planned"]);
+});
+
+test("the app's give-way list needs a \"never\": --strict refuses it, the nightly run warns", () => {
+  const ws = weekState();
+  ws.meta.giveWay = { order: [{ what: "Stairs" }], last: { what: "Long run" } };
+  const file = join(TMP, "ladder.json");
+  const strictRun = () => {
+    writeFileSync(file, JSON.stringify(ws));
+    return spawnSync(process.execPath, [PUBLISH, file, "--strict"], { encoding: "utf8", cwd: ROOT, env: sandboxEnv(join(TMP, "bin")) });
+  };
+  const refused = strictRun();
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /"meta\.giveWay" lists what gives way and never says what does not/);
+  assert.equal(publish(ws, "ladder-nightly").code, 0, "the nightly job cannot fix a week");
+
+  ws.meta.giveWay.never = ["Add a missed run to another day"];
+  assert.equal(strictRun().status, 0);
 });

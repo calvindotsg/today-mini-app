@@ -31,6 +31,9 @@ export const SESSION_FIELDS = [
   "place", "travel", "intention", "oneRule", "bring", "numbers", "sport",
 ];
 
+// 🔴 THE ALLOWLIST REACHES INSIDE `numbers` TOO (issue 76): `pick` does not recurse. Both are text.
+export const NUMBER_FIELDS = ["v", "l"];
+
 // `sport` picks a MARK, and the mark set is closed -- calvin.sg ships a running figure and a
 // cyclist and nothing else. An unrecognised value is therefore a missing icon, not a broken week,
 // so it is DROPPED rather than refused: the session still renders, just without its mark.
@@ -51,7 +54,7 @@ export const BED_FIELDS = ["plan", "kind", "text"];
 // "this plan does not cover today" instead of quietly showing nothing.
 export const META_FIELDS = [
   "weekLabel", "weekStart", "weekEnd", "plannedKm", "ceilingKm", "priorWeekKm",
-  "kiprunDate", "bydDate", "lastUpdated", "signals",
+  "lastUpdated", "signals", "goals", "giveWay",
 ];
 
 // `signals` is the week's Garmin lines -- sleep, heart rate variability, Garmin's own guess -- as
@@ -62,6 +65,14 @@ export const META_FIELDS = [
 // phone screen is not where a fifth one should appear unannounced.
 export const SIGNAL_FIELDS = ["l", "v"];
 export const SIGNALS_MAX = 4;
+
+// `goals` is what this week does for his races, and `giveWay` is the order in which sessions go when
+// the week gets full. Both are objects, so each level has its own list, as `bed` and `signals` do.
+export const GOAL_FIELDS = ["status", "why", "next"];
+export const GOAL_NEXT_FIELDS = ["what", "by", "race", "raceDate"];
+export const GOAL_STATUSES = ["on track", "at risk", "out of reach"];
+export const GIVE_WAY_FIELDS = ["order", "last", "never"];
+export const GIVE_WAY_ENTRY_FIELDS = ["what", "date"];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -81,6 +92,45 @@ function pick(source, fields) {
     out[f] = v;
   }
   return out;
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isText = (v) => typeof v === "string" && v.trim() !== "";
+const isDate = (v) => typeof v === "string" && ISO_DATE.test(v);
+
+/** Keep the fields of `o` that pass their own check, or null when nothing is left. */
+function pickChecked(o, fields, check) {
+  if (!isObject(o)) return null;
+  const out = pick(o, fields);
+  for (const f of Object.keys(out)) if (!check[f](out[f])) delete out[f];
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function reduceGoals(goals) {
+  const out = pickChecked(goals, GOAL_FIELDS, {
+    status: (v) => GOAL_STATUSES.includes(v), why: isText, next: isObject,
+  });
+  if (!out) return null;
+  if (out.next) {
+    out.next = pickChecked(out.next, GOAL_NEXT_FIELDS, { what: isText, by: isDate, race: isText, raceDate: isDate });
+    // A date with nothing due on it says nothing.
+    if (!out.next?.what) delete out.next;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function reduceGiveWay(giveWay) {
+  const entry = (e) => {
+    const out = pickChecked(e, GIVE_WAY_ENTRY_FIELDS, { what: isText, date: isDate });
+    return out?.what ? out : null;
+  };
+  const out = pickChecked(giveWay, GIVE_WAY_FIELDS, { order: Array.isArray, last: isObject, never: Array.isArray });
+  if (!out) return null;
+  if (out.order) out.order = out.order.map(entry).filter(Boolean);
+  if (out.last) out.last = entry(out.last);
+  if (out.never) out.never = out.never.filter(isText);
+  for (const f of GIVE_WAY_FIELDS) if (!out[f] || out[f].length === 0) delete out[f];
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /**
@@ -113,6 +163,13 @@ export function reduceWeekState(ws, { generatedAt }) {
     else delete meta.signals;
   }
 
+  for (const [field, reduce] of [["goals", reduceGoals], ["giveWay", reduceGiveWay]]) {
+    if (meta[field] === undefined) continue;
+    const value = reduce(meta[field]);
+    if (value) meta[field] = value;
+    else delete meta[field];
+  }
+
   const days = [];
   for (const day of ws.days) {
     if (!day || typeof day !== "object") throw new ContractError("a day is not an object");
@@ -124,6 +181,18 @@ export function reduceWeekState(ws, { generatedAt }) {
       }
       const session = pick(s, SESSION_FIELDS);
       if (session.sport !== undefined && !SPORTS.has(session.sport)) delete session.sport;
+      if (session.numbers !== undefined) {
+        const numbers = (Array.isArray(session.numbers) ? session.numbers : [])
+          .map((n) => pickChecked(n, NUMBER_FIELDS, { v: isText, l: isText }))
+          .filter((n) => n?.v);
+        if (numbers.length > 0) session.numbers = numbers;
+        else delete session.numbers;
+      }
+      if (session.bring !== undefined) {
+        const bring = (Array.isArray(session.bring) ? session.bring : []).filter(isText);
+        if (bring.length > 0) session.bring = bring;
+        else delete session.bring;
+      }
       sessions.push(session);
     }
 

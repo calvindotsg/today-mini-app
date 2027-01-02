@@ -57,14 +57,6 @@ function addDays(isoDate, n) {
   return new Date(t + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Whole days between two YYYY-MM-DD, both read at UTC midnight so the span is exact. */
-function daysBetween(fromIso, toIso) {
-  const a = Date.parse(`${fromIso}T00:00:00Z`);
-  const b = Date.parse(`${toIso}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
-  return Math.round((b - a) / 86_400_000);
-}
-
 // THE WORD EACH STATUS PRINTS, decided here rather than in the renderer.
 //
 // The design system's rule is that where two states share a treatment, the WORD carries the
@@ -80,6 +72,60 @@ const STATUS_WORDS = {
   skipped_by_design: "skipped",
 };
 
+// The first word of a `kind` that leaves no Strava record. A rest day is never "not recorded".
+// The publisher's NOT_TRAINING is the same list; test/view.test.mjs holds the two equal.
+export const NO_RECORD = ["appointment", "bed", "check", "commitment", "evening", "kit", "meeting", "note", "pickup", "rest",
+  "scan", "social", "travel", "wake"];
+const leavesRecord = (s) => !NO_RECORD.includes(String(s.kind ?? "").trim().split(/[\s·|,-]+/)[0].toLowerCase());
+
+/** The distance a session plans, from its own figures: {v: "60 km", l: "distance"} -> 60. Null for "6 to 8 km". */
+function plannedKmOf(s) {
+  const n = (Array.isArray(s.numbers) ? s.numbers : []).find((e) => /^distance$/i.test(e?.l ?? ""));
+  const m = /^(\d+(?:\.\d+)?) ?km$/.exec(n?.v ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** What the week does for his races. Null when the week says nothing about them. */
+function buildGoals(meta) {
+  const g = meta.goals;
+  if (!g || typeof g !== "object") return null;
+  const plannedKm = Number.isFinite(meta.plannedKm) ? meta.plannedKm : null;
+  const doneKm = Number.isFinite(meta.doneKm) ? meta.doneKm : null;
+  return {
+    status: g.status ?? null,
+    why: g.why ?? null,
+    next: g.next ?? null,
+    plannedKm,
+    doneKm,
+    // Null, not zero, when either side is unknown: an undrawn bar and an empty one are two facts.
+    fraction: doneKm !== null && plannedKm > 0 ? doneKm / plannedKm : null,
+  };
+}
+
+/**
+ * What goes first when the week gets full. A session leaves the list once it can no longer be dropped:
+ * its day is over, today's start has passed, or the plan already skips it.
+ * `what` may be shorter than the session's title, so an
+ * entry that names no session of today stays until the last of them has started.
+ */
+function buildGiveWay(giveWay, days, today, now) {
+  if (!giveWay || typeof giveWay !== "object") return null;
+  const open = (e) => {
+    if (!e) return false;
+    if (!e.date) return true;
+    if (e.date < today) return false;
+    const all = days.find((d) => d.date === e.date)?.sessions ?? [];
+    const named = all.filter((s) => s.title === e.what);
+    if (e.date > today) return !named.length || named.some((s) => s.status === "planned");
+    const left = named.length ? named : all;
+    return !left.length || left.some((s) => s.status === "planned" && (!s.at || s.at > now));
+  };
+  const order = (giveWay.order ?? []).filter(open).map((e) => e.what);
+  const last = open(giveWay.last) ? giveWay.last.what : null;
+  const never = giveWay.never ?? [];
+  return order.length || last || never.length ? { order, last, never } : null;
+}
+
 /** A session's address inside the payload: the day it is on, and its position in that day. */
 function sessionKey(date, index) {
   return `${date}#${index}`;
@@ -90,23 +136,12 @@ function sessionKey(date, index) {
  * the same rule the Now slot follows and for the same reason: the payload carries seven days, and
  * which of them is "today" is a fact about when it is READ, never about when it was published.
  */
-function buildWeek(meta, days, today) {
+function buildWeek(meta, days, today, now) {
   const volume = {
     plannedKm: meta.plannedKm ?? null,
     ceilingKm: meta.ceilingKm ?? null,
     priorWeekKm: meta.priorWeekKm ?? null,
-    // NULL, NOT ZERO, and the renderer draws no bar for it. A ceiling nobody published and a week
-    // measured at 0% of its ceiling are different facts; leaving the bar undrawn is the only way
-    // the picture can tell them apart.
-    fraction: null,
-    stepPct: null,
   };
-  if (Number.isFinite(volume.plannedKm) && Number.isFinite(volume.ceilingKm) && volume.ceilingKm > 0) {
-    volume.fraction = volume.plannedKm / volume.ceilingKm;
-  }
-  if (Number.isFinite(volume.plannedKm) && Number.isFinite(volume.priorWeekKm) && volume.priorWeekKm > 0) {
-    volume.stepPct = ((volume.plannedKm - volume.priorWeekKm) / volume.priorWeekKm) * 100;
-  }
 
   const weekDays = days.map((day) => {
     const sessions = (day.sessions ?? []).map((s, i) => ({
@@ -125,7 +160,10 @@ function buildWeek(meta, days, today) {
       statusWord: Object.prototype.hasOwnProperty.call(STATUS_WORDS, s.status)
         ? STATUS_WORDS[s.status]
         : String(s.status).replace(/_/g, " "),
+      plannedKm: plannedKmOf(s),
     }));
+    // One session with a recorded distance can speak for the day. Two cannot: a run and a ride do not add up.
+    const measured = sessions.filter((s) => Number.isFinite(s.doneKm));
     return {
       date: day.date,
       dow: day.dow ?? "",
@@ -147,17 +185,17 @@ function buildWeek(meta, days, today) {
         done: sessions.filter((s) => s.status === "done").length,
         missed: sessions.filter((s) => s.status === "missed").length,
         skipped: sessions.filter((s) => s.status === "skipped_by_design").length,
-        other: sessions.filter((s) => !["done", "missed", "skipped_by_design"].includes(s.status)).length,
+        other: sessions.filter((s) => !["done", "missed", "skipped_by_design"].includes(s.status) && leavesRecord(s)).length,
       },
+      km: measured.length === 1 ? { done: measured[0].doneKm, planned: measured[0].plannedKm } : null,
     };
   });
 
   return {
     days: weekDays,
     volume,
-    // The countdown the artifact carries in its masthead. `kiprunDate` has been published and
-    // never rendered since the first version; this is the whole cost of showing it.
-    daysToKiprun: meta.kiprunDate ? daysBetween(today, meta.kiprunDate) : null,
+    goals: buildGoals(meta),
+    giveWay: buildGiveWay(meta.giveWay, days, today, now),
   };
 }
 
@@ -215,7 +253,7 @@ export function buildView(payload, nowMs) {
     emptyReason: null,
     // The second screen. Built unconditionally, because the week is worth reading on exactly the
     // days the Now slot has nothing to say -- a rest day, or an evening when everything is done.
-    week: buildWeek(meta, days, today),
+    week: buildWeek(meta, days, today, sgtNow(nowMs).toISOString().slice(0, 16)),
   };
 
   // Today and the next two days, by date -- not by position, because a payload is not required

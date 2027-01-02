@@ -141,11 +141,11 @@
 :root{
   --hairline:color-mix(in srgb, var(--text) 32%, transparent);
   --quiet:  color-mix(in srgb, var(--text) 62%, transparent);
-  --quieter:color-mix(in srgb, var(--text) 42%, transparent);
   --fill:   color-mix(in srgb, var(--text)  6%, transparent);
   --radius-card:.5rem; --plate:2px 2px 0 var(--shadow);
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 
+  /* The pill's whole height: a 3rem tab and .25rem of glass on each side. */
   --nav-h:3.5rem;
 
   /* !! BOTH TERMS ARE LOAD-BEARING, AND EACH IS DEAD IN THE RUNTIME THE OTHER IS ALIVE IN.
@@ -158,11 +158,19 @@
      other term looks redundant and deleting it puts the navigation under the home indicator on
      every device that uses the half you removed. The floor keeps the pill off the screen edge
      where both are zero. */
-  --nav-inset:max(var(--sa-bottom, 0px), env(safe-area-inset-bottom), 0.5rem);
+  --nav-inset:max(var(--sa-bottom, 0px), env(safe-area-inset-bottom), .75rem);
+  /* How far up the page starts to dissolve under the pill. The page's own foot clears it, so the
+     last line always comes to rest above it. */
+  --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 2.5rem);
+}
+
+@media (prefers-contrast: more){
+  :root{--quiet:var(--text); --hairline:var(--text); --card-border:var(--text)}
 }
 
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* Something reached with Tab stops above the pill, never under it. */
+html{-webkit-text-size-adjust:100%; scroll-padding-bottom:var(--nav-edge)}
 body{
   margin:0; background:var(--background); color:var(--text);
   font-family:var(--sans); font-size:1rem; line-height:1.5;
@@ -208,24 +216,23 @@ body{
   padding-top:calc(max(env(safe-area-inset-top), var(--sa-top, 0px)) + var(--top-gap, 1.25rem));
   padding-right:max(1rem, env(safe-area-inset-right));
   padding-left:max(1rem, env(safe-area-inset-left));
-  padding-bottom:calc(var(--nav-h) + var(--nav-inset) + 1.5rem);
+  padding-bottom:var(--nav-edge);
   /* 320 px is the floor this must work at. Everything below sizes off the viewport, never a
      fixed width, and the one long-word field (place) gets an explicit break. */
   max-width:34rem; margin-inline:auto;
 }
 
 
-/* THE ONLY TWO PLACES A TRACKED-OUT CAPITAL RUN SURVIVES. It was on eleven, across the week
-   label, every card's kind, the clock's own label, both definition terms and the why block --
-   which is a capital run above almost every group on the screen, and the commonest thing that
-   makes a considered page read as a generated one. The rule that replaced it: `.mc` is for a
-   short word that labels a value INLINE and would otherwise be read as the value. Everything
-   else carries its hierarchy with size, weight and colour off the ramp. */
-.mc{font-size:.625rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase}
+/* TWO SIZES UNDER THE HEADINGS: 1rem for anything that is read, .875rem for a label of a word or two.
+   This screen is read standing, at arm's length, so nothing smaller is drawn.
+   `.mc` names a value INLINE, by weight alone. */
+.mc{font-weight:600}
+p,li{text-wrap:pretty}
+h1,h2{text-wrap:balance}
 
 header{display:flex; flex-wrap:wrap; gap:.25rem 1rem; align-items:baseline; margin-bottom:1.75rem}
-header .week{color:var(--quiet); font-size:.8125rem}
-header .asof{color:var(--quieter); font-size:.75rem; margin-left:auto}
+header .week{color:var(--quiet); font-size:1rem}
+header .asof{color:var(--quiet); font-size:.875rem; margin-left:auto}
 
 /* The banner is the honesty surface. It appears ONLY when something is actually wrong, so its
    presence is information -- a banner that is always there is furniture. It is BOXED because a
@@ -235,13 +242,13 @@ header .asof{color:var(--quieter); font-size:.75rem; margin-left:auto}
   background:var(--fill); padding:.75rem .875rem; margin-bottom:1.5rem;
 }
 .banner .mc{color:var(--accent); display:block; margin-bottom:.25rem}
-.banner p{margin:0; font-size:.875rem}
+.banner p{margin:0; font-size:1rem}
 /* THE WAY BACK IN, DRAWN AS A CONTROL RATHER THAN A SENTENCE. An installed app has no address bar,
    so "open today.calvin.sg/web/signin" is an instruction the reader cannot act on. It lives inside
    the banner because being signed out IS the statement the banner is making. */
 .banner a.signin{
   display:inline-block; margin-top:.625rem; padding:.5rem .875rem;
-  font-size:.875rem; font-weight:600; text-decoration:none;
+  font-size:1rem; font-weight:600; text-decoration:none;
   color:var(--background); background:var(--accent); border-radius:var(--radius-card);
 }
 .banner a.signin:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
@@ -253,14 +260,15 @@ header .asof{color:var(--quieter); font-size:.75rem; margin-left:auto}
    around the one thing this screen exists to show was a box around the whole page. Standing it
    on the ground is also what leaves the navigation as the only raised surface. */
 .hero{margin:0 0 1.75rem 0}
-.hero .kind{color:var(--quiet); font-size:.8125rem; display:block; margin-bottom:.25rem}
-h1{font-size:1.375rem; line-height:1.25; margin:0 0 1rem 0; font-weight:600; letter-spacing:-.01em}
+.hero .kind{color:var(--quiet); font-size:1rem; display:block; margin-bottom:.25rem}
+h1{font-size:1.375rem; line-height:1.25; margin:0 0 1rem 0; font-weight:600; letter-spacing:-.01em;
+   overflow-wrap:anywhere}
 
 /* THE NUMBER. The one element on this screen that has to be readable at arm's length at 6am,
    which is the whole reason the app exists. It scales with the viewport and is capped so it
    cannot wrap at 320 px. */
 .clock{margin:0 0 1rem 0}
-.clock .label{color:var(--quiet); display:block; font-size:.9375rem; margin-bottom:.125rem}
+.clock .label{color:var(--quiet); display:block; font-size:1rem; margin-bottom:.125rem}
 .clock time{
   display:block; font-size:clamp(3rem, 17vw, 4.25rem); line-height:1;
   font-weight:700; letter-spacing:-.03em; font-variant-numeric:tabular-nums;
@@ -270,34 +278,35 @@ h1{font-size:1.375rem; line-height:1.25; margin:0 0 1rem 0; font-weight:600; let
    glyph. They are two different facts, so they are two columns with space between them and no
    punctuation doing the work of layout. */
 .clock .window{
-  color:var(--quiet); font-size:.8125rem; margin-top:.5rem;
+  color:var(--quiet); font-size:1rem; margin-top:.5rem;
   display:flex; flex-wrap:wrap; gap:.15rem 1rem;
 }
 .clock .window .span{font-variant-numeric:tabular-nums}
 
 dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:.375rem .75rem; align-items:baseline}
-dt{color:var(--quieter); white-space:nowrap; font-size:.875rem}
-dd{margin:0; font-size:.9375rem; overflow-wrap:anywhere}
+dt{color:var(--quiet); white-space:nowrap; font-size:1rem}
+dd{margin:0; font-size:1rem; overflow-wrap:anywhere}
 
 /* The session's figures on the hero. Same list and same class as a week row -- a figure reads the
    same on both screens -- with one step of size back: this screen has the room, and the numbers
    are the prescription rather than a footnote. `.figs` itself is declared with the week screen,
    which is where it is used seven times over. */
 .hero .figs{margin-top:1rem}
-.hero .figs li{font-size:.875rem}
+.hero .figs li{font-size:1rem}
 
 .rule{border:0; border-top:1px solid var(--hairline); margin:1.125rem 0}
 .onerule{margin:0; font-size:1rem; line-height:1.45}
 .bring{margin:.875rem 0 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:.375rem}
-.bring li{border:1px solid var(--hairline); border-radius:2px; padding:.125rem .5rem; font-size:.8125rem}
+.bring li{border:1px solid var(--hairline); border-radius:2px; padding:.125rem .5rem; font-size:1rem;
+          overflow-wrap:anywhere; min-width:0}
 
 .next{display:flex; flex-wrap:wrap; gap:.25rem .625rem; align-items:baseline}
 .next .when{color:var(--accent); font-variant-numeric:tabular-nums; white-space:nowrap}
-.next .what{font-size:.9375rem}
-.later{color:var(--quieter); font-size:.8125rem; margin:.5rem 0 0 0}
+.next .what{font-size:1rem}
+.later{color:var(--quiet); font-size:1rem; margin:.5rem 0 0 0}
 
-.why{color:var(--quiet); font-size:.875rem; line-height:1.55; margin:1.25rem 0 0 0}
-.why b{display:block; color:var(--quieter); font-weight:600; margin-bottom:.25rem}
+.why{color:var(--quiet); font-size:1rem; line-height:1.55; margin:1.25rem 0 0 0}
+.why b{display:block; color:var(--quiet); font-weight:600; margin-bottom:.25rem}
 
 /* A DIFFERENT DAY, and the second of the two things a border marks. Everything belonging to
    today stands on the ground; this is outside today's window, so it is set apart by a box. */
@@ -305,9 +314,9 @@ dd{margin:0; font-size:.9375rem; overflow-wrap:anywhere}
   border:1px solid var(--card-border); border-radius:var(--radius-card);
   background:var(--card-background); padding:1.125rem 1rem; margin:1.75rem 0 0 0;
 }
-.card .kind{color:var(--quiet); font-size:.8125rem; display:block; margin-bottom:.5rem}
+.card .kind{color:var(--quiet); font-size:1rem; display:block; margin-bottom:.5rem}
 
-footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
+footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 
 :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:2px}
 /* THE SCREEN CONTAINER IS NOT A CONTROL. Swapping screens moves focus here so a reader driving the
@@ -361,7 +370,7 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
   /* A <label> inherits the page's face; a <button> does NOT -- it takes the UA's own control font
      and would arrive a step off the type ramp beside an identical-looking theme chip. */
   font-family:inherit; appearance:none; -webkit-appearance:none;
-  font-size:.75rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+  font-size:.875rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
   transition:color .3s cubic-bezier(.4,0,.2,1), background-color .3s cubic-bezier(.4,0,.2,1),
              border-color .3s cubic-bezier(.4,0,.2,1);
 }
@@ -406,239 +415,125 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
 }
 
 /* ── the navigation ────────────────────────────────────────────────────────────────────────
-   THE ONE PIECE OF CHROME THAT FLOATS, and the only raised surface on the page. It replaced
-   three scroll-dependent controls: a chip below the whole plan that got you INTO the week, and
-   two more at the head and foot of the week that got you back out. All three could be off
-   screen at the moment they were wanted.
+   ON SCREEN AT EVERY SCROLL POSITION, AND NOT CONDITIONAL ON THE BRIDGE. Telegram's back arrow was
+   once the only way off the week; on a real iPhone it rendered, did nothing, and left the screen a
+   dead end. This bar is drawn by this page, from this page's own data.
 
-   IT IS NOT CONDITIONAL ON THE BRIDGE, and that is the point rather than an implementation
-   detail. Telegram's back arrow was once the only way off the week on clients that could draw
-   it -- and on a real iPhone it rendered, did nothing, and left the screen a dead end. A way
-   back does not get to depend on something that can lie about working. This bar is drawn by
-   this page, from this page's own data, and is on screen at every scroll position.
+   A FLOATING PILL OF GLASS, his pick of 2 Jan 2027, drawn from Apple's current guidance for Liquid
+   Glass (Human Interface Guidelines: Tab bars, Materials, Color, Scroll views). The web has the
+   blur and none of the rest: no bending of light, and no switch to dark glass over dark content.
+   So the legibility comes from this page: dense glass, ink at full strength, and the edge effect.
 
-   NOT THE ARIA TABS PATTERN. `role="tablist"` here and `role="tabpanel"` on #root would have
-   been correct as a widget and wrong as a document: an explicit role REPLACES the host
-   language's own, so the page would have lost both its nav landmark and its main landmark to
-   describe a two-item switcher. Two buttons and `aria-current` say the same thing and cost no
-   landmark, no roving tabindex and no activation model. */
+   ITS COLOURS ARE THIS PAGE'S TOKENS, mixed. Nothing here is a literal colour.
+
+   NOT THE ARIA TABS PATTERN: `role="tablist"` would replace the nav landmark. Two buttons and
+   `aria-current` say the same thing. On a scroll down the pill drops its words and keeps its marks,
+   his pick too. The name is an `aria-label` on the button, so it is there at both sizes (issue 91). */
 .navbar{
-  position:fixed; left:0; right:0; bottom:var(--nav-inset);
+  position:fixed; left:0; right:0; bottom:var(--nav-inset); z-index:10;
   display:flex; justify-content:center;
-  /* The bar spans the viewport so the pill can centre in it, but only the pill is a target --
-     without this the invisible half of the bar eats taps meant for the page behind it. */
-  pointer-events:none; z-index:10;
-  padding:0 1rem;
+  --ease:cubic-bezier(.32,.72,0,1);
+  /* Only the pill is a target. The rest of this box must not eat a tap meant for the page. */
+  pointer-events:none;
 }
-
-/* ── the scroll edge effect ────────────────────────────────────────────────────────────────
-   APPLE'S OWN MECHANISM, AND THE SYSTEM DOES NOT SUPPLY IT TO A CUSTOM BAR: "If you use custom
-   bars, you might want to add this effect manually." This one is custom, so it is manual.
-
-   WHAT IT IS FOR, in Apple's words, because it is easy to build the wrong thing: "Only use a
-   scroll edge effect when a scroll view is behind floating interface elements. Scroll edge
-   effects aren't decorative. They DON'T BLOCK OR DARKEN LIKE OVERLAYS; they exist to ensure
-   controls stay visually distinct."
-
-   So this is NOT a scrim. It is the page's own ground, opaque at the foot and fading upward, so
-   content dissolves into the page before it reaches the pill rather than passing behind it
-   half-legible. A darkening overlay would be the decorative version and is the thing the
-   guidance rules out.
-
-   IT IS HERE BECAUSE OF A MEASUREMENT, not a guideline. On Calvin's own iPhone, on his own data,
-   the capsule sat over the "why this session" paragraph and ate characters out of it -- "with
-   the la_t _ilometre at 149 to 153", and in Safari "you top ___ ___ ___" where the text reads
-   "you top out near 137". This app's prose is unusually NUMBER-DENSE, so the characters
-   translucency costs are the ones carrying the meaning: "157, 158 and 157" degrades far worse
-   than ordinary prose does. Increase Contrast only helps a reader who has turned it on; this
-   helps every reader, always, which is why it is the fix and that one was not.
-
-   !! IT IS THE ONLY GRADIENT ON THIS PAGE, and the design system has none anywhere else. That is
-   deliberate rather than an oversight being excused: everything calvin.sg draws is flat, and the
-   one place this file departs is the one component already speaking the platform's language
-   instead of this site's. It introduces NO colour of its own -- both stops are --background, one
-   of them thinned with color-mix -- so it stays inside the palette rule even while it steps
-   outside the flatness one. Apple's own note that the effect is not decorative is the whole
-   justification; spend it here and nowhere else.
-
-   !! Attached to `.navbar` as a pseudo-element so it inherits `[hidden]` and `pointer-events`.
-   A separate element would need both wired by hand and would drift out of step with the bar the
-   first time one of them moved. `position:fixed` anchors it to the viewport rather than to the
-   navbar's own short box, and being out of flow it is not a flex item. */
-.navbar::before{
-  content:""; position:fixed; left:0; right:0; bottom:0;
-  height:calc(var(--nav-h) + var(--nav-inset) + 1.75rem);
-  background:linear-gradient(to top,
-    var(--background) 0%,
-    color-mix(in srgb, var(--background) 82%, transparent) 45%,
-    transparent 100%);
-}
-/* A forced-colours mode replaces every author colour, so the gradient arrives as a flat block of
-   something the reader did not choose -- and it is not needed there, because the pill has already
-   taken a solid Canvas ground and a CanvasText edge, which is the separation this exists to
-   provide. Removed rather than recoloured. */
-@media (forced-colors: active){
-  .navbar::before{display:none}
-}
-/* THIS RULE IS THE ONLY THING THAT MAKES `hidden` WORK ON THIS ELEMENT, and without it the
-   attribute is set and does nothing. `hidden` is implemented as a UA-stylesheet `[hidden]{display:
-   none}` at the lowest specificity there is, and the rule above sets `display:flex` on a CLASS --
-   (0,1,0) beats it. So `navEl.hidden = true` stamped the attribute, the flex container kept its
-   box, and the refusal screen drew an EMPTY 9-pixel glass sliver with no tabs in it.
-   Measured on the live site by a parallel session -- height 9, width 581, zero buttons -- on both
-   the Telegram refusal and the signed-out /web/ screen. Shipped in #27 and invisible to 178 tests,
-   because nothing in this suite renders the DOM: `hidden` was set correctly and asserted nowhere.
-   Do not "simplify" this away as redundant with the attribute. It IS the attribute. */
+/* This rule is what makes `hidden` work here: the class above sets `display`, which beats the
+   attribute. Without it a refusal draws an empty bar. */
 .navbar[hidden]{display:none}
-/* ── the material: STOCK APPLE, NOT THIS SITE'S SYSTEM ─────────────────────────────────────
-   The bar below is the one thing on this page drawn in the platform's own language rather than
-   calvin.sg's, and that is a decision rather than a drift. Everything else here is flat, has a
-   hairline at a fraction of the ink, and carries no shadow; a Liquid Glass tab bar is
-   translucent, has a specular rim, a separation shadow and a tinted selection capsule, and it
-   is none of those things by accident. Mapping it onto the fifteen tokens produced something
-   that was neither -- so it is drawn in Apple's values instead.
-
-   THIS IS THE ONLY BLOCK ON THE PAGE ALLOWED RAW COLOUR. They are the system's own material
-   and label values, they are not part of this site's palette, and they must not leak: nothing
-   outside `.navbar` may reference them, and no token here may be reused elsewhere. The three
-   palette blocks at the top of this file remain the whole of the design system, which is what
-   keeps this page usable as the donor every weekly artifact lifts from.
-
-   THE THEME STATES ARE THE PAGE'S OWN THREE, restated for exactly the same reason: light with
-   nothing stamped, the OS preference, and an explicit stamp that must beat the media query.
-   Apple's dark material is not its light material darkened -- the rim goes from near-opaque
-   white to a faint one, and the shadow roughly quadruples. */
-.navbar{
-  --tab-material:rgba(255,255,255,.72);
-  --tab-edge:rgba(0,0,0,.08);
-  --tab-rim:rgba(255,255,255,.75);
-  --tab-shadow:0 6px 24px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
-  --tab-label:rgba(60,60,67,.6);
-  --tab-selected:rgba(120,120,128,.16);
+/* THE SCROLL EDGE EFFECT. Apple draws it for its own bars and asks a custom bar to add it. The page
+   fades into its own ground before it meets the pill. Not a scrim: both stops are --background.
+   A FADE AND NO BLUR. A blur here put the lines beside the pill out of focus. It was tried on an
+   iPhone and turned down for the plain fade (2 Jan 2027). One height at both pill sizes, so it never jumps. */
+.navbar::before{
+  content:""; position:fixed; left:0; right:0; bottom:0; height:calc(5.25rem + var(--nav-inset)); z-index:-1;
+  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) 82%, transparent) 45%, transparent 100%);
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme=light]) .navbar{
-    --tab-material:rgba(28,28,30,.72);
-    --tab-edge:rgba(255,255,255,.12);
-    --tab-rim:rgba(255,255,255,.14);
-    --tab-shadow:0 6px 24px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.4);
-    --tab-label:rgba(235,235,245,.6);
-    --tab-selected:rgba(120,120,128,.32);
+.navbar .pill{
+  --glass:color-mix(in srgb, var(--background) 48%, transparent);
+  --glass-edge:color-mix(in srgb, var(--text) 16%, transparent);
+  --glass-rim:transparent;
+  position:relative; pointer-events:auto;
+  display:flex; gap:.25rem; padding:.25rem; border-radius:999px; transition:padding .3s var(--ease);
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+  /* Drawn as shadows so the edge takes no room: the line round the glass, the light on
+     its top lip, then its lift. */
+  box-shadow:0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-rim), 0 .5rem 1.5rem color-mix(in srgb, black 16%, transparent);
+}
+/* `light-dark` follows color-scheme, which all three theme states pin, so it needs no fourth block. */
+@supports (color: light-dark(white, black)){
+  /* Dark glass is lighter than the page under it, or the pill is only an outline. */
+  .navbar .pill{
+    --glass:color-mix(in srgb, light-dark(var(--background), color-mix(in srgb, var(--text) 16%, var(--background))) 56%, transparent);
+    --glass-rim:light-dark(white, color-mix(in srgb, var(--text) 24%, transparent));
   }
 }
-:root[data-theme=dark] .navbar{
-  --tab-material:rgba(28,28,30,.72);
-  --tab-edge:rgba(255,255,255,.12);
-  --tab-rim:rgba(255,255,255,.14);
-  --tab-shadow:0 6px 24px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.4);
-  --tab-label:rgba(235,235,245,.6);
-  --tab-selected:rgba(120,120,128,.32);
-}
-
-.navbar .pill{
-  pointer-events:auto;
-  display:inline-flex; gap:.125rem; padding:.25rem;
-  border-radius:999px;
-  background:var(--tab-material);
-  /* A hairline edge and a specular rim are two different things and both are the material:
-     the edge separates the capsule from whatever is behind it, the inset rim is the light
-     catching its top lip. Drawn together in one box-shadow with the separation shadow. */
-  border:.5px solid var(--tab-edge);
-  box-shadow:inset 0 .5px 0 var(--tab-rim), var(--tab-shadow);
-  /* Apple's own figures: a heavy blur with the backdrop saturated well past 100%, which is what
-     makes the material read as glass rather than as frosted plastic. */
-  -webkit-backdrop-filter:blur(30px) saturate(180%);
-  backdrop-filter:blur(30px) saturate(180%);
-  transition:padding .3s cubic-bezier(.32,.72,0,1);
-}
-/* THE LABELS ARE THE PLATFORM'S, NOT THIS SITE'S. `.chip` sets tracked-out uppercase, which is
-   the calvin.sg control vocabulary and is wrong here -- a system tab bar is sentence case, small,
-   medium weight, with no tracking at all, and it stacks a mark ABOVE the word rather than beside
-   it. Apple's guidance is explicit on both: "Include tab labels... Use single words whenever
-   possible", and in a compact view "tab bar icons appear above tab labels". The class stays for
-   the surface it shares with the theme control; everything that would make it look like this
-   site is undone. */
 .navbar .chip{
-  border:0; background:transparent; border-radius:999px;
-  flex-direction:column; gap:.1rem;
-  padding:.3125rem 1rem;
-  text-transform:none; letter-spacing:normal;
-  font-size:.6875rem; font-weight:500; line-height:1.1;
-  color:var(--tab-label);
-  transition:color .2s cubic-bezier(.32,.72,0,1), background-color .2s cubic-bezier(.32,.72,0,1);
+  flex-direction:column; gap:.125rem; min-width:min(6rem, 42vw); min-height:3rem; padding:.25rem .75rem;
+  border:0; border-radius:999px; background:transparent;
+  text-transform:none; letter-spacing:normal; font-size:.875rem; font-weight:500; line-height:1.2; color:var(--text);
+  transition:color .3s, background-color .3s, min-width .3s var(--ease), min-height .3s var(--ease), padding .3s var(--ease), gap .3s var(--ease);
 }
-/* Drawn rather than fetched, at the 24-grid the rest of this page's marks use, in SF Symbols'
-   geometry: a round-capped stroke on an even weight. Stroked rather than filled, which is the one
-   place these depart from Apple's "prefer filled symbols" -- a filled clock needs its hands
-   knocked out of the disc with an even-odd winding, and a knockout that is subtly wrong reads as
-   a smudge at 22px, where a stroke cannot. The tint carries the selected state instead. */
+/* A word fades whole, never cut by its own closing box: out at once, and in when there is room. */
+.navbar .lbl{max-height:1.2em; transition:max-height .3s var(--ease), opacity .15s .1s}
 .navbar .tabmark{
   width:1.375rem; height:1.375rem; display:block; flex:none;
-  fill:none; stroke:currentColor; stroke-width:1.6;
-  stroke-linecap:round; stroke-linejoin:round;
+  fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
 }
-.navbar .lbl{display:block}
-/* The selected tab is a filled capsule behind the label, and the label takes the app's own tint
-   -- which IS the stock behaviour: every system tab bar is tinted by the app it belongs to, and
-   for this one that is the accent. The ink inversion this used to wear is a calvin.sg idiom and
-   has been dropped along with the rest of them. */
-.navbar .chip[aria-current=page]{background:var(--tab-selected); color:var(--accent)}
 @media (hover: hover){
-  .navbar .chip:hover{color:var(--accent); border-color:transparent}
+  .navbar .chip:hover{background:var(--fill)}
 }
-.navbar .chip:active{border-color:transparent; transform:scale(.96)}
-.navbar .chip[aria-current=page]:active{color:var(--accent)}
+.navbar .chip:active{background:var(--hairline); transition:none}
+/* The current screen is told by a ground and a filled mark, which hold with no word beside them, by a
+   weight, and by the app's own colour last, never by colour alone. Its ground is nearly solid, because the red is readable on a light ground
+   only, and the black theme button scrolls under it. Ink on the clear glass holds over anything. */
+.navbar .chip[aria-current=page]{--tab:color-mix(in srgb, var(--text) var(--lift, 9%), var(--background)); background:color-mix(in srgb, var(--tab) 88%, transparent); color:var(--accent); font-weight:700}
+.navbar .chip[aria-current=page] .shape{fill:currentColor}
+.navbar .chip[aria-current=page] .cut{stroke:var(--tab); stroke-width:2}
+@media (hover: hover){
+  .navbar .chip[aria-current=page]:hover{background:var(--tab)}
+}
+.navbar .chip[aria-current=page]:active{background:color-mix(in srgb, var(--text) 6%, var(--tab))}
 
-/* MINIMISED, THE WAY THE PLATFORM'S OWN BAR SHRINKS ON A SCROLL DOWN -- with one difference that
-   is not negotiable. The system bar collapses its labels to icons; there is no icon here for
-   either screen, and one tab wearing a mark beside another wearing a word is worse than neither
-   having one. So both words stay at every size and only the space around them goes.
-   THE TARGET IS FLOORED, NOT SHRUNK. `min-height` and `min-width` stay at 2.75rem, the enhanced
-   target size. A navigation whose hit area gets smaller as you read is a defect at 6am, not a
-   flourish. Only the padding and the type step move. */
-.navbar[data-min] .pill{padding:.125rem}
-.navbar[data-min] .chip{padding:.3125rem .875rem}
-.navbar[data-min] .lbl{display:none}
+/* THE SMALL PILL: marks only. The height a finger gets stays at 2.75rem. */
+.navbar[data-min]{--nav-h:3.125rem; --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 2.5rem)}
+.navbar[data-min] .pill{padding:.1875rem}
+.navbar[data-min] .chip{min-width:3.25rem; min-height:2.75rem; padding:0; gap:0}
+.navbar[data-min] .lbl{max-height:0; opacity:0; transition:max-height .3s var(--ease), opacity .08s}
 
-/* THE GLASS IS AN ENHANCEMENT AND FAILS TO A SOLID SURFACE, never to a transparent one -- a pill
-   with no ground floating over scrolling text is unreadable rather than merely plain. The solid
-   fallback is the one place the bar borrows from this page's palette, because an opaque surface
-   under this page's own text has to agree with this page's own ground.
-   Apple names THREE settings that change a Liquid Glass surface: reduce transparency, increase
-   contrast, and the reader's own preferred look for the material. All four blocks below are here
-   because of that list, and they do not all fire on the platform this page is for:
+/* The chosen tab keeps its distance from the lighter dark glass. */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]) .navbar{--lift:22%}
+}
+:root[data-theme=dark] .navbar{--lift:22%}
 
-     @supports not (backdrop-filter)  -- fires: an old WebKit with no blur at all
-     prefers-contrast: more           -- FIRES on iOS. Increase Contrast maps to it
-     prefers-reduced-transparency     -- does NOT fire: unimplemented in WebKit as of Safari 26.6
-     forced-colors: active            -- fires
-
-   The reduced-transparency query ships anyway because it costs nothing and becomes correct the
-   day WebKit implements it. `prefers-contrast` is the one that was MISSING, and it is the one of
-   the three that a reader on this platform can actually turn on today -- so the bar was ignoring
-   the only one of Apple's three accessibility settings that reaches it. It gets a firmer edge as
-   well as a solid ground, because Increase Contrast is a request for definition and not merely
-   for opacity: --hairline is 32% of the ink and --text is the ink itself. */
+/* WHERE THE GLASS GIVES WAY TO A SOLID PILL. The fade goes too: a solid
+   pill needs none, and it dims text for the reader who asked for more contrast.
+   Increase Contrast reaches this page on an iPhone.
+   Reduce Transparency does not: WebKit has no query for it (bug 175497), so the glass itself has to
+   be easy to read for everyone. The rule is here for the browsers that have it. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
-  .navbar .pill{background:var(--card-background); border-color:var(--card-border)}
-}
-@media (prefers-contrast: more){
-  .navbar .pill{
-    background:var(--card-background); border-color:var(--text);
-    -webkit-backdrop-filter:none; backdrop-filter:none;
-  }
-  .navbar .chip{color:var(--text)}
-  .navbar .chip[aria-current=page]{background:var(--text); color:var(--background)}
+  .navbar .pill{--glass:var(--card-background)}
+  .navbar::before{display:none}
 }
 @media (prefers-reduced-transparency: reduce){
-  .navbar .pill{background:var(--card-background); border-color:var(--card-border)}
+  .navbar .pill{--glass:var(--card-background); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{display:none}
+}
+@media (prefers-contrast: more){
+  .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{display:none}
+  .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{--tab:var(--text); background:var(--text); color:var(--background)}
 }
 @media (forced-colors: active){
-  .navbar .pill{background:Canvas; border-color:CanvasText; box-shadow:none}
-  .navbar .chip{color:CanvasText}
-  .navbar .chip[aria-current=page]{
-    forced-color-adjust:none; background:Highlight; color:HighlightText;
-  }
+  .navbar::before{display:none}
+  .navbar .pill{background:Canvas; border:1px solid CanvasText}
+  .navbar .chip[aria-current=page]{--tab:Highlight; forced-color-adjust:none; background:Highlight; color:HighlightText}
+}
+
+/* On paper nothing can be opened, so a past day prints what it holds, and the bar stays off. */
+@media print{
+  details::details-content{content-visibility:visible; display:block; block-size:auto}
+  .navbar{display:none}
 }
 
 /* ── the skeleton ──────────────────────────────────────────────────────────────────────────
@@ -660,12 +555,9 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
    is a single card: the reader is scanning seven days rather than reading one number, so nothing
    here is allowed to compete with `.clock` for weight -- the two screens share a palette and a
    type ramp, not a hierarchy. */
-/* The week screen's own name. It is an `h1` -- one per screen -- so the ramp above already sets
-   it; the ONLY thing that differs is the space beneath, because the Kiprun line belongs to this
-   heading rather than to the gauge. Restating the ramp here would be a second copy of a size that
-   is already decided, and this rule was briefly written as `h2.weekhead`, which matched nothing. */
-.weekhead{margin:0 0 .25rem 0}
-.race{color:var(--quiet); font-size:.8125rem; margin:0 0 1.5rem 0}
+/* The week's one sentence. It is the `h1`, so the ramp above sets its size. */
+.weekhead{margin:0 0 1.5rem 0}
+.race{color:var(--quiet); font-size:1rem; margin:0 0 1.5rem 0}
 
 /* THE GAUGE. The design system's rule for a quantity: a flat two-pixel stroke, the marked region
    over the remainder, and the scale named IN WORDS BEFORE the bar -- a length means nothing until
@@ -673,14 +565,11 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
    bar is a shape and the reader who cannot resolve the shape is the one who most needs the value.
    No ink goes inside the bar: the fill flips polarity between the themes. */
 .gauge{margin:0 0 1.75rem 0}
-.gauge .scale{display:block; margin-bottom:.5rem; font-size:.9375rem}
+.gauge .scale{display:block; margin-bottom:.5rem; font-size:1rem}
 .gauge .scale b{font-weight:600; font-variant-numeric:tabular-nums}
-.gauge .bar{display:block; height:2px; background:var(--progress-track); overflow:hidden}
-.gauge .bar i{display:block; height:2px; background:var(--progress-fill)}
-.gauge .step{color:var(--quiet); font-size:.8125rem; margin:.5rem 0 0 0}
+.gauge .step{color:var(--quiet); font-size:1rem; margin:.5rem 0 0 0}
 /* A quantity nobody published is drawn as an ABSENCE and named, never as a zero-length bar --
    a measured zero and an unmeasured value are different facts and only the undrawn one can say so. */
-.gauge .absent{color:var(--quieter); font-size:.8125rem; margin:.5rem 0 0 0}
 
 .day{padding:1.125rem 0 0 0; border-top:1px solid var(--card-border)}
 .day:first-of-type{border-top:0; padding-top:0}
@@ -695,29 +584,29 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
    facts, so they sit in a row with space between them rather than being strung together with a
    punctuation glyph. */
 .dhead{display:flex; flex-wrap:wrap; gap:.375rem .75rem; align-items:baseline;
-       margin:0 0 .75rem 0; font-size:.9375rem; font-weight:600}
+       margin:0 0 .75rem 0; font-size:1rem; font-weight:600}
 .dhead .d{white-space:nowrap}
 /* The day's one-word character, in the same hairline bib the hero's `bring` list wears. */
 .tag{border:1px solid var(--hairline); border-radius:2px; padding:.05rem .4rem;
-     font-size:.6875rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+     font-size:.875rem; font-weight:600;
      color:var(--quiet)}
 /* Today is marked by a DOT AND A WORD. The dot alone would be information carried in colour, which
    a forced-colours mode replaces, and in a shape a reader may not read as current. */
 .dhead .today{color:var(--status-live); display:inline-flex; align-items:center; gap:.3em;
-              font-size:.6875rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase}
+              font-size:.875rem; font-weight:600}
 .dhead .today::before{content:""; width:.5rem; height:.5rem; border-radius:50%;
                       background:var(--status-live); flex:none}
 
 .slots{margin:0; padding:0; list-style:none; display:grid; gap:.875rem}
-.slot{display:grid; grid-template-columns:3.4rem 1fr; gap:.125rem .625rem}
-.slot .t{color:var(--accent); font-variant-numeric:tabular-nums; font-size:.875rem; white-space:nowrap}
+.slot{display:grid; grid-template-columns:3.6rem 1fr; gap:.125rem .625rem}
+.slot .t{color:var(--accent); font-variant-numeric:tabular-nums; font-size:1rem; white-space:nowrap}
 /* The end time sits UNDER the start rather than beside it, so the column stays narrow enough to
    leave a readable measure for the session at 320px -- which is the width this page is written to. */
-.slot .t .to{display:block; color:var(--quieter); font-size:.75rem}
+.slot .t .to{display:block; color:var(--quiet); font-size:.875rem}
 /* An untimed session is a NOTE attached to the day -- a kit list, a fuel plan, a rest by design --
    not an appointment. It keeps the column so the titles stay aligned, and says so rather than
    showing a blank where a clock would be. */
-.slot .t--none{color:var(--quieter)}
+.slot .t--none{color:var(--quiet)}
 /* `min-width:0` because a grid item refuses to shrink below its longest word by default, and a
    venue or a session name from upstream is not a string this page gets to choose the length of.
    Same defence `dd` already carries on the Today screen, for the same reason. */
@@ -726,65 +615,90 @@ footer.credit{margin-top:1.75rem; color:var(--quieter); font-size:.6875rem}
    its own and the reader gets a bicycle floating above the session it belongs to -- a mark paired
    with nothing, which is the one thing the design system says a mark must never be. Inline, it
    flows with the words and breaks only where text breaks. */
-.slot .what{margin:0; font-size:.9375rem; min-width:0; overflow-wrap:anywhere}
-.slot .kind{color:var(--quieter); font-size:.75rem; display:block}
-.slot .leave{color:var(--quiet); font-size:.8125rem; font-variant-numeric:tabular-nums; margin:0}
-.slot .where{color:var(--quieter); font-size:.8125rem; overflow-wrap:anywhere; margin:0}
+.slot .what{margin:0; font-size:1rem; min-width:0; overflow-wrap:anywhere}
+.slot .kind{color:var(--quiet); font-size:.875rem; display:block}
+.slot .leave{color:var(--quiet); font-size:1rem; font-variant-numeric:tabular-nums; margin:0}
+.slot .where{color:var(--quiet); font-size:1rem; overflow-wrap:anywhere; margin:0}
 
 /* The session's own figures. Value and label are two different things and are set apart, because
    "18 km" without "distance" beside it is a number looking for a question. */
 .figs{margin:.125rem 0 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:.25rem .75rem}
-.figs li{font-size:.8125rem}
+.figs li{font-size:1rem}
 .figs .v{font-variant-numeric:tabular-nums; font-weight:600}
-.figs .l{color:var(--quieter); margin-left:.35em}
+.figs .l{color:var(--quiet); margin-left:.35em}
 
 /* THE ONE RULE, and it is the reason this screen can replace most of the weekly page. It is the
    decision made BEFORE the session, in the artifact's own words -- "if rep 2 comes in slower than
    5:40/km, rep 3 is run at 6:00/km" -- and it is already in the payload. It gets the hairline the
    hero gives it, because on the day it is the only line that changes what happens. */
 .srule{margin:.25rem 0 0 0; padding-top:.375rem; border-top:1px solid var(--hairline);
-       font-size:.875rem; line-height:1.45}
-.swhy{margin:0; color:var(--quiet); font-size:.8125rem; line-height:1.5}
+       font-size:1rem; line-height:1.45}
+.swhy{margin:0; color:var(--quiet); font-size:1rem; line-height:1.5}
 /* Four states share ONE dim treatment and are told apart by the WORD, which is the only carrier
    that survives a forced-colours mode. `planned` prints nothing: it is the default, and labelling
    it would put a word on every row of a week that is almost entirely planned. */
-.slot .status{font-size:.6875rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
-              color:var(--quieter); white-space:nowrap; margin-left:.45em}
-.slot--closed .what,.slot--closed .t{color:var(--quieter)}
+.slot .status{font-size:.875rem; font-weight:600;
+              color:var(--quiet); white-space:nowrap; margin-left:.45em}
+.slot--closed .what,.slot--closed .t{color:var(--quiet)}
 .sport{width:1em; height:1em; display:inline-block; vertical-align:-.125em; margin-right:.35em}
 .sport--run{color:var(--sport-run)}
 .sport--ride{color:var(--sport-ride)}
 /* A closed session's mark and label recede WITH its row. Both the sport tokens and `.kind` set
    `color` outright, so without this the most saturated things on a dim row belong to the session
    that did NOT happen -- emphasis on exactly the wrong line. Below the rules they override. */
-.slot--closed .sport,.slot--closed .kind{color:var(--quieter)}
+.slot--closed .sport,.slot--closed .kind{color:var(--quiet)}
 
 /* The night that closes the day. It is not a session -- it is what the plan asks of the hours
    after the last one -- so it sits below them and is set quieter than they are. `Bed` keeps its
    tracked-out capitals: it is a short word labelling a time INLINE, and without the treatment it
    reads as part of the sentence rather than as the name of the value beside it. */
-.bed{margin:.75rem 0 0 0; color:var(--quiet); font-size:.8125rem; line-height:1.5}
-.bed .mc{color:var(--quieter); margin-right:.4em}
+.bed{margin:.75rem 0 0 0; color:var(--quiet); font-size:1rem; line-height:1.5}
+.bed .mc{color:var(--quiet); margin-right:.4em}
 .bed .plan{font-variant-numeric:tabular-nums; color:var(--text)}
 
 /* The week's Garmin lines, set like the bed line: they are what the night is measured by, so they
    share its voice. On the week screen they sit under the gauge with its spacing below them. */
-.signals{list-style:none; margin:.75rem 0 0 0; padding:0; color:var(--quiet); font-size:.8125rem; line-height:1.5}
+.signals{list-style:none; margin:.75rem 0 0 0; padding:0; color:var(--quiet); font-size:1rem; line-height:1.5}
 .signals li + li{margin-top:.375rem}
-.signals .mc{color:var(--quieter); margin-right:.4em}
-.signals--week{margin:0 0 1.75rem 0}
+.signals .mc{color:var(--quiet); margin-right:.4em}
+
+/* THE WEEK'S THREE PARTS: how he is recovering, his goals, and what gives way. Each is a heading and
+   plain lines on the ground, so the one sentence above them stays the only thing that stands out. */
+.part{margin:0 0 1.75rem 0}
+.part h2{margin:0 0 .5rem 0; font-size:1.125rem; line-height:1.3; font-weight:600}
+.part p{margin:.5rem 0 0 0; overflow-wrap:anywhere}
+.part .signals{margin:0; color:var(--text)}
+.part .signals .mc{color:var(--text)}
+.part .bar{display:block; height:4px; background:var(--progress-track); overflow:hidden; margin-top:.5rem}
+.part .bar i{display:block; height:4px; background:var(--progress-fill)}
+.part .aside{color:var(--quiet)}
+.part b{font-weight:600; font-variant-numeric:tabular-nums}
+.gives{margin:.5rem 0 0 0; padding:0 0 0 1.5rem}
+.gives li{padding-left:.25rem; overflow-wrap:anywhere}
+.gives li + li{margin-top:.25rem}
+.gives li::marker{font-variant-numeric:tabular-nums; color:var(--quiet)}
+/* "Never" is not a step in the order, so a rule stands between them. */
+.never{margin-top:.75rem; padding-top:.75rem; border-top:1px solid var(--card-border)}
+.part h2 + .never{margin-top:0; padding-top:0; border-top:0}
+.never ul{list-style:none; margin:0; padding:0}
+.never li{overflow-wrap:anywhere}
+.never li + li{margin-top:.25rem}
+.weekdays{padding-top:1.25rem; border-top:1px solid var(--card-border)}
 
 /* A day already spent, collapsed to one line that OPENS. The summary carries the whole target --
    full width and floored at 2.75rem, so it is a row a thumb finds rather than a word to hit. */
 .day--past{padding-bottom:0}
-.pastline{margin:0 0 1rem 0; color:var(--quieter); font-size:.8125rem}
+.pastline{margin:0 0 1rem 0; color:var(--quiet); font-size:1rem}
 .pastline .d{font-weight:600}
 
+/* A drag of a few px on this row selected its words, and the browser then scrolled to keep them clear of
+   the pill, so the release landed off the row and the press was lost. The row is a control. */
 .day--past summary{
+  -webkit-user-select:none; user-select:none;
   list-style:none; cursor:pointer;
   display:flex; align-items:center; gap:.45rem;
   min-height:2.75rem; padding:.25rem 0;
-  color:var(--quieter); font-size:.8125rem;
+  color:var(--quiet); font-size:1rem;
 }
 /* Safari draws its own triangle from a pseudo-element the standard property does not reach. */
 .day--past summary::-webkit-details-marker{display:none}
@@ -1178,6 +1092,14 @@ details[open] > summary .disc{transform:rotate(90deg)}
     return (dow ? dow + " " : "") + String(Number(d[3])) + " " + months[Number(d[2]) - 1];
   }
 
+  /** "2026-08-30" -> "Sun 30 August". Read as UTC on both sides, so the weekday is the date's own. */
+  function dateWords(iso) {
+    var d = new Date(iso + "T00:00:00Z");
+    if (isNaN(d.getTime())) return iso;
+    var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()] + " " + d.getUTCDate() + " " + months[d.getUTCMonth()];
+  }
+
   function banner(kicker, body) {
     var b = el("div", "banner");
     b.setAttribute("role", "status");
@@ -1186,21 +1108,31 @@ details[open] > summary .disc{transform:rotate(90deg)}
     return b;
   }
 
-  // A SESSION'S FIGURES, DRAWN ONCE FOR BOTH SCREENS. `numbers` is `{v, l}[]` and is published
-  // with no per-element filtering (CONTRACT.md records that as a known gap), so every entry is
-  // checked here rather than trusted: an entry without a string `v` is dropped, and a list that
+  // A SESSION'S FIGURES, DRAWN ONCE FOR BOTH SCREENS. `numbers` is `{v, l}[]`. `reduce.js`
+  // checks each entry, and a payload from an older publisher may still be the live one, so it is
+  // checked here too: an entry without a string `v` is dropped, and a list that
   // yields nothing produces no <ul> rather than an empty one. Returns a fragment, so the caller
   // can append unconditionally and an absent `numbers` costs nothing.
-  function figures(numbers) {
+  //
+  // `doneKm` is what Strava recorded. It stands first, and the plan's own distance then reads "planned",
+  // so a shorter ride never passes for the planned one.
+  function figures(numbers, doneKm) {
     var frag = document.createDocumentFragment();
-    if (!Array.isArray(numbers) || !numbers.length) return frag;
+    var done = typeof doneKm === "number";
+    if (!Array.isArray(numbers)) numbers = [];
+    if (!numbers.length && !done) return frag;
     var ul = el("ul", "figs");
+    if (done) {
+      var first = add(ul, el("li"));
+      add(first, el("span", "v", fmtKm(doneKm) + " km"));
+      add(first, el("span", "l", "done"));
+    }
     for (var i = 0; i < numbers.length; i++) {
       var n = numbers[i];
       if (!n || typeof n.v !== "string") continue;
       var fig = el("li");
       add(fig, el("span", "v", n.v));
-      if (typeof n.l === "string" && n.l) add(fig, el("span", "l", n.l));
+      if (typeof n.l === "string" && n.l) add(fig, el("span", "l", done && /^distance$/i.test(n.l) ? "planned" : n.l));
       add(ul, fig);
     }
     if (ul.childNodes.length) frag.appendChild(ul);
@@ -1211,8 +1143,9 @@ details[open] > summary .disc{transform:rotate(90deg)}
     var h = el("header");
     if (view.weekLabel) add(h, el("span", "week", view.weekLabel));
     if (view.generatedAt) {
-      var t = el("span", "asof", "updated " + (hhmm(view.generatedAt) || "") + " " + (view.generatedAt || "").slice(0, 10));
-      add(h, t);
+      var on = view.generatedAt.slice(0, 10);
+      add(h, el("span", "asof", "Updated " + (hhmm(view.generatedAt) || "") +
+        (on === view.today ? " today" : " on " + dateWords(on))));
     }
     return h;
   }
@@ -1249,6 +1182,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
       var clock = el("p", "clock");
       add(clock, el("span", "label", label));
       var time = el("time", null, big);
+      time.setAttribute("data-lead", "");
       time.setAttribute("datetime", iso);
       add(clock, time);
       // TWO FACTS, TWO COLUMNS. This used to read "Sun 7 Sep <middot> 05:30-08:00", which joins a
@@ -1366,7 +1300,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
     if (view.afterToday.next) add(root, renderAfterToday(view.afterToday));
 
     var f = el("footer", "credit", view.plannedKm
-      ? view.weekLabel + " · " + view.plannedKm + " km planned" + (view.ceilingKm ? " of a " + view.ceilingKm + " km ceiling" : "")
+      ? view.weekLabel + " · " + view.plannedKm + " km planned" + (view.ceilingKm ? ", " + view.ceilingKm + " km at most" : "")
       : view.weekLabel);
     add(root, f);
   }
@@ -1383,9 +1317,11 @@ details[open] > summary .disc{transform:rotate(90deg)}
   // label -- so the bar borrows its marks from the platform's vocabulary the same way it borrows
   // its material. A clock for the session in front of you, a calendar for the seven days.
   // They reach nothing outside `.navbar`.
+  // Each is a shape and the lines cut into it: the chosen tab fills the shape, and the lines must
+  // then show against it.
   var TAB_PATHS = {
-    today: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.75V12.25l3 1.75",
-    week: "M6.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11A2.5 2.5 0 016.5 4zM4 9.5h16M8 2.75v2.5M16 2.75v2.5",
+    today: { shape: "M12 3a9 9 0 100 18 9 9 0 000-18z", cut: "M12 7.75V12.25l3 1.75" },
+    week: { shape: "M6.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11A2.5 2.5 0 016.5 4zM8 2.75v2.5M16 2.75v2.5", cut: "M5 9.5h14" },
   };
 
   function tabMark(name) {
@@ -1393,13 +1329,16 @@ details[open] > summary .disc{transform:rotate(90deg)}
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "tabmark");
     svg.setAttribute("viewBox", "0 0 24 24");
-    // The label beneath it is the accessible name, so the mark is decoration to the tree -- the
+    // The button carries the accessible name, so the mark is decoration to the tree -- the
     // same idiom the sport marks and the theme control's sun and moon already use.
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
-    var path = document.createElementNS(NS, "path");
-    path.setAttribute("d", TAB_PATHS[name]);
-    svg.appendChild(path);
+    ["shape", "cut"].forEach(function (part) {
+      var path = document.createElementNS(NS, "path");
+      path.setAttribute("class", part);
+      path.setAttribute("d", TAB_PATHS[name][part]);
+      svg.appendChild(path);
+    });
     return svg;
   }
 
@@ -1418,6 +1357,9 @@ details[open] > summary .disc{transform:rotate(90deg)}
     b.type = "button";
     if (mark) b.appendChild(tabMark(mark));
     add(b, el("span", "lbl", label));
+    // The small pill hides the word. An aria-label replaces the word as the name rather than adding
+    // to it, so the tab is named at both sizes and read once.
+    b.setAttribute("aria-label", label);
     if (isCurrent) b.setAttribute("aria-current", "page");
     b.addEventListener("click", onClick);
     return b;
@@ -1447,33 +1389,26 @@ details[open] > summary .disc{transform:rotate(90deg)}
     navEl.hidden = false;
   }
 
-  // MINIMISE ON A SCROLL DOWN, EXPAND ON A SCROLL UP, the way the platform's own bar behaves.
-  // The threshold is what stops it flickering on the small deltas a finger produces at rest, and
-  // the rAF gate is what keeps a scroll handler off the critical path.
-  //
-  // Under a reduced-motion preference it never minimises at all. The state is carried by padding
-  // and type size rather than by the hit target, so a still frame at either size says the same
-  // thing -- but a reader who asked for less movement is asking for the bar to hold still.
+  // SMALL ON A SCROLL DOWN, FULL ON A SCROLL UP AND AT THE TOP, as Apple's own bar does when an app
+  // asks for it. The 8px step ignores a resting finger. The position is held inside the page, or the
+  // bounce at an iPhone page's end reads as a scroll up. Asked each time rather than once: a reader
+  // can turn Reduce Motion on with the page open, and then the pill stays full and still.
   var lastY = 0, ticking = false;
-  var reduceMotion = false;
-  try {
-    reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch (e) { /* a client with no matchMedia gets the movement, which is the old behaviour */ }
+  var still = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   function onScroll() {
     if (ticking) return;
     ticking = true;
     window.requestAnimationFrame(function () {
       ticking = false;
-      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-      if (Math.abs(y - lastY) < 8) return;
-      // Never minimised at the very top: the bar's resting state is its full one.
-      if (y > lastY && y > 24) navEl.setAttribute("data-min", "");
-      else navEl.removeAttribute("data-min");
+      var end = document.documentElement.scrollHeight - window.innerHeight;
+      var y = Math.max(0, Math.min(window.pageYOffset, end));
+      if (y > 24 && Math.abs(y - lastY) < 8) return;
+      navEl.toggleAttribute("data-min", !still.matches && y > 24 && y > lastY);
       lastY = y;
     });
   }
-  if (!reduceMotion) window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
 
   /** One decimal, and no trailing ".0" -- 44.23 is 44.2 km and 18 is 18 km, never 18.0. */
   function fmtKm(n) {
@@ -1539,43 +1474,16 @@ details[open] > summary .disc{transform:rotate(90deg)}
       return g;
     }
 
-    // THE SCALE IS NAMED IN WORDS BEFORE THE BAR. A length means nothing until the reader knows
-    // what it is measured against, and a target and a set's largest member are two different
-    // pictures drawn identically.
+    // Words only. The bar on this screen means run against planned, and one picture gets one meaning.
     add(scale, el("b", null, fmtKm(v.plannedKm) + " km"));
-    if (typeof v.fraction !== "number") {
-      // Drawn as an ABSENCE and named. A ceiling nobody published and a week at 0% of its ceiling
-      // are different facts, and only the undrawn bar can tell them apart.
-      scale.appendChild(document.createTextNode(" planned."));
-      add(g, scale);
-      add(g, el("p", "absent", "No ceiling is published for this week, so there is nothing to measure it against."));
-      return g;
+    scale.appendChild(document.createTextNode(" planned."));
+    if (typeof v.ceilingKm === "number") {
+      scale.appendChild(document.createTextNode(" The most to run this week is "));
+      add(scale, el("b", null, fmtKm(v.ceilingKm) + " km"));
+      scale.appendChild(document.createTextNode("."));
     }
-    scale.appendChild(document.createTextNode(" planned, of a "));
-    add(scale, el("b", null, fmtKm(v.ceilingKm) + " km"));
-    scale.appendChild(document.createTextNode(" ceiling."));
     add(g, scale);
-
-    var bar = el("span", "bar");
-    var fill = el("i");
-    // CSSOM, not a style attribute: the CSP carries a nonce and no 'unsafe-inline', which forbids
-    // a parsed style="" but does not reach a property set through the object model.
-    fill.style.width = Math.max(0, Math.min(1, v.fraction)) * 100 + "%";
-    add(bar, fill);
-    add(g, bar);
-
-    // The number is printed as well as drawn. A bar is a shape, and the reader who cannot resolve
-    // the shape is the reader who most needs the value.
-    var pct = Math.round(v.fraction * 1000) / 10;
-    var step = el("p", "step");
-    step.appendChild(document.createTextNode(
-      pct + "% of the ceiling" + (v.fraction > 1 ? " — over it." : ".")));
-    if (typeof v.stepPct === "number") {
-      var d = Math.round(v.stepPct * 10) / 10;
-      step.appendChild(document.createTextNode(
-        " " + (d >= 0 ? "Up " : "Down ") + Math.abs(d) + "% on last week's " + fmtKm(v.priorWeekKm) + " km."));
-    }
-    add(g, step);
+    if (typeof v.priorWeekKm === "number") add(g, el("p", "step", "Last week was " + fmtKm(v.priorWeekKm) + " km."));
     return g;
   }
 
@@ -1611,8 +1519,13 @@ details[open] > summary .disc{transform:rotate(90deg)}
     var what = el("p", "what");
     if (s.sport === "run" || s.sport === "ride") what.appendChild(sportMark(s.sport));
     add(what, el("span", null, s.title));
-    if (s.statusWord) add(what, el("span", "status", s.statusWord));
+    // "42.3 km done" below says it. Beside the title, "60 km done" read as the distance ridden.
+    if (s.statusWord && typeof s.doneKm !== "number") add(what, el("span", "status", s.statusWord));
     add(body, what);
+
+    // What was done is a fact about the session, not something to do, so it prints on today's row too.
+    if (closed && !reveal) body.appendChild(figures(
+      typeof s.doneKm === "number" && s.plannedKm ? [{ v: fmtKm(s.plannedKm) + " km", l: "distance" }] : [], s.doneKm));
 
     // A CLOSED SESSION STOPS HERE ON THE DAYS AHEAD. Everything below is what to DO about a
     // session, and one already done or deliberately skipped is not one there is anything to do
@@ -1629,7 +1542,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
       if (s.place) add(body, el("p", "where", s.place));
       if (s.travel) add(body, el("p", "where", s.travel));
 
-      body.appendChild(figures(s.numbers));
+      body.appendChild(figures(s.numbers, s.doneKm));
 
       if (s.oneRule) add(body, el("p", "srule", s.oneRule));
       if (s.intention) add(body, el("p", "swhy", s.intention));
@@ -1648,7 +1561,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
 
   function renderBed(bed) {
     var p = el("p", "bed");
-    add(p, el("span", "mc", "Bed"));
+    add(p, el("span", "mc", "Lights out"));
     if (bed.plan) add(p, el("span", "plan", bed.plan));
     if (bed.kind) p.appendChild(document.createTextNode(" · " + bed.kind));
     if (bed.text) p.appendChild(document.createTextNode(" " + bed.text));
@@ -1666,7 +1579,7 @@ details[open] > summary .disc{transform:rotate(90deg)}
       var s = view.signals[i];
       var li = el("li");
       if (typeof s.l === "string" && s.l) add(li, el("span", "mc", s.l));
-      li.appendChild(document.createTextNode(s.v));
+      li.appendChild(document.createTextNode(/[.!?]$/.test(s.v) ? s.v : s.v + "."));
       add(ul, li);
     }
     return ul;
@@ -1695,7 +1608,9 @@ details[open] > summary .disc{transform:rotate(90deg)}
         if (c.done) bits.push(c.done + " done");
         if (c.missed) bits.push(c.missed + " missed");
         if (c.skipped) bits.push(c.skipped + " skipped");
-        if (c.other) bits.push(c.other + " unrecorded");
+        if (c.other) bits.push(c.other + " not recorded");
+        if (d.km) bits.push(fmtKm(d.km.done) + (d.km.planned ? " of " + fmtKm(d.km.planned) : "") + " km");
+        if (!bits.length) bits.push("rest");
       }
       var line = " · " + bits.join(" · ");
 
@@ -1815,27 +1730,109 @@ details[open] > summary .disc{transform:rotate(90deg)}
     return sec;
   }
 
+  // ── the week's three parts ────────────────────────────────────────────────────────────────
+
+  function part(title) {
+    var s = el("section", "part");
+    add(s, el("h2", null, title));
+    return s;
+  }
+
+  // A count of kilometres next to the week's own total, printed and drawn.
+  function bar(fraction) {
+    var b = el("span", "bar");
+    var fill = add(b, el("i"));
+    // CSSOM, not a style attribute: the CSP carries a nonce and no 'unsafe-inline'.
+    fill.style.width = Math.max(0, Math.min(1, fraction)) * 100 + "%";
+    return b;
+  }
+
+  var GOAL_WORDS = {
+    "on track": "Your goals are on track.",
+    "at risk": "Your goals are at risk.",
+    "out of reach": "One goal is out of reach.",
+  };
+
+  // THE ONE SENTENCE THIS SCREEN LEADS WITH: what the week asks, and whether the goals hold. A week that
+  // says nothing about goals is called what the tab that opened it is called.
+  function weekSentence(g) {
+    if (!g) return "Week";
+    var said = [];
+    if (g.plannedKm) said.push("This week is " + fmtKm(g.plannedKm) + " km.");
+    if (GOAL_WORDS[g.status]) said.push(GOAL_WORDS[g.status]);
+    return said.join(" ") || "Week";
+  }
+
+  function renderRecovery() {
+    var signals = renderSignals();
+    if (!signals) return null;
+    var s = part("How you are recovering");
+    add(s, signals);
+    return s;
+  }
+
+  function renderGoals(g, v) {
+    if (!g) return null;
+    var s = part("Your goals");
+    if (g.doneKm !== null) {
+      var p = add(s, el("p"));
+      add(p, el("b", null, fmtKm(g.doneKm) + (g.plannedKm ? " of " + fmtKm(g.plannedKm) : "") + " km"));
+      p.appendChild(document.createTextNode(" run so far this week."));
+      if (g.fraction !== null) add(s, bar(g.fraction));
+    }
+    if (g.next) {
+      var n = add(s, el("p"));
+      add(n, el("b", null, "Next: "));
+      n.appendChild(document.createTextNode(g.next.what + (g.next.by ? " by " + dateWords(g.next.by) : "") +
+        (g.next.race ? ", for the " + g.next.race + (g.next.raceDate ? " on " + dateWords(g.next.raceDate) : "") : "") + "."));
+    }
+    if (g.why) add(s, el("p", null, g.why));
+    if (typeof v.ceilingKm === "number") {
+      add(s, el("p", "aside", "The most to run this week is " + fmtKm(v.ceilingKm) + " km." +
+        (typeof v.priorWeekKm === "number" ? " Last week was " + fmtKm(v.priorWeekKm) + " km." : "")));
+    }
+    return s;
+  }
+
+  function renderGiveWay(w) {
+    if (!w) return null;
+    var s = part("What gives way");
+    if (!w.order.length && w.last) {
+      add(s, el("p", null, "Nothing is left to drop. Keep the last one: " + w.last + "."));
+    } else if (w.order.length) {
+      add(s, el("p", null, "If the week gets full, drop these, starting with 1."));
+      var ol = add(s, el("ol", "gives"));
+      for (var i = 0; i < w.order.length; i++) add(ol, el("li", null, w.order[i]));
+      if (w.last) {
+        var li = add(ol, el("li", null, w.last));
+        add(li, el("span", "aside", " goes last"));
+      }
+    }
+    if (w.never.length) {
+      var box = add(s, el("div", "never"));
+      var ul = add(box, el("ul"));
+      for (var j = 0; j < w.never.length; j++) {
+        var never = add(ul, el("li"));
+        add(never, el("b", null, "Never: "));
+        never.appendChild(document.createTextNode(w.never[j].replace(/^[A-Z](?![A-Z])/, function (c) { return c.toLowerCase(); })));
+      }
+    }
+    return s;
+  }
+
   function renderWeek() {
     var w = view.week;
     var h = el("header");
     if (view.weekLabel) add(h, el("span", "week", view.weekLabel));
     add(root, h);
 
-    // The control that opened this screen says "Week" and so does its heading. Two strings
-    // that have to agree are one string.
-    add(root, el("h1", "weekhead", "Week"));
-    if (typeof w.daysToKiprun === "number" && w.daysToKiprun >= 0) {
-      add(root, el("p", "race", w.daysToKiprun === 0
-        ? "Kiprun is today."
-        : w.daysToKiprun === 1 ? "Kiprun is tomorrow." : "Kiprun in " + w.daysToKiprun + " days."));
-    }
+    var title = add(root, el("h1", "weekhead", weekSentence(w.goals)));
+    title.setAttribute("data-lead", "");
 
-    add(root, renderGauge(w.volume || {}));
-    var signals = renderSignals();
-    if (signals) {
-      signals.className = "signals signals--week";
-      add(root, signals);
-    }
+    var parts = [renderRecovery(), renderGoals(w.goals, w.volume), renderGiveWay(w.giveWay)];
+    // A week from before these parts keeps its distance line.
+    if (!w.goals) add(root, renderGauge(w.volume || {}));
+    for (var p = 0; p < parts.length; p++) if (parts[p]) add(root, parts[p]);
     // THE EXPLANATION THE TAB NOW OWES THE READER. The navigation stays drawn when a published
     // plan has no days in it, so this screen has to say why it is empty rather than simply being
     // empty -- an unexplained blank is indistinguishable from a page that failed to load, which is
@@ -1844,7 +1841,8 @@ details[open] > summary .disc{transform:rotate(90deg)}
       add(root, el("p", "race", "This plan contains no days, so there is nothing to show for any day of the week."));
       return;
     }
-    for (var i = 0; i < w.days.length; i++) add(root, renderDay(w.days[i]));
+    var days = add(root, el("div", "weekdays"));
+    for (var i = 0; i < w.days.length; i++) add(days, renderDay(w.days[i]));
   }
 
   // ── the two screens ───────────────────────────────────────────────────────────────────────
