@@ -439,24 +439,23 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    attribute. Without it a refusal draws an empty bar. */
 .navbar[hidden]{display:none}
 /* THE SCROLL EDGE EFFECT. Apple draws it for its own bars and asks a custom bar to add it. It blurs
-   the page and thins it towards the page's own ground, so a line of numbers goes out of focus
-   before it meets the pill, and is never half read beside it. Not a scrim: both stops are
-   --background. The mask lets the blur fade in, where a plain box would show its top edge. */
+   the page and thins it towards the page's own ground, so a line goes out of focus before it meets
+   the pill. Not a scrim: both stops are --background.
+   THE BLUR STAYS WEAK AND SLOW. A strong one (7px, measured) wipes small grey text out entirely, so
+   a line half under it lost its feet and looked cut. At 3px the shape of the line survives, and the
+   two blurs come in over more than one line of text. */
 .navbar::before{
   --fade:45%;
   content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge); z-index:-1;
-  /* Both reach full strength a little above the pill's top edge, so that edge never cuts a sharp line. */
-  --full:calc(var(--nav-h) + var(--nav-inset) + .5rem);
-  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 35%, color-mix(in srgb, var(--background) var(--fade), transparent) var(--full), transparent 100%);
-  -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
-  -webkit-mask-image:linear-gradient(to top, currentColor var(--full), transparent calc(100% - .75rem)); mask-image:linear-gradient(to top, currentColor var(--full), transparent calc(100% - .75rem));
+  --pill-top:calc(var(--nav-h) + var(--nav-inset));
+  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 35%, color-mix(in srgb, var(--background) var(--fade), transparent) var(--pill-top), transparent 100%);
+  -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  -webkit-mask-image:linear-gradient(to top, currentColor var(--pill-top), transparent); mask-image:linear-gradient(to top, currentColor var(--pill-top), transparent);
 }
-/* A light blur first, so the focus goes in two steps. One blur fading in lays a soft copy of a line
-   over the sharp one, and the line looks cut. */
 .navbar::after{
   content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge); z-index:-1;
-  -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
-  -webkit-mask-image:linear-gradient(to top, currentColor calc(100% - .75rem), transparent); mask-image:linear-gradient(to top, currentColor calc(100% - .75rem), transparent);
+  -webkit-backdrop-filter:blur(1.5px); backdrop-filter:blur(1.5px);
+  -webkit-mask-image:linear-gradient(to top, currentColor calc(100% - 1rem), transparent); mask-image:linear-gradient(to top, currentColor calc(100% - 1rem), transparent);
 }
 .navbar .pill{
   --glass:color-mix(in srgb, var(--background) 48%, transparent);
@@ -507,23 +506,22 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 }
 :root[data-theme=dark] .navbar{--lift:22%}
 
-/* WHERE THE GLASS GIVES WAY TO A SOLID PILL. With no blur the fade does the edge effect's whole job.
+/* WHERE THE GLASS GIVES WAY TO A SOLID PILL. With no blur the edge effect
+   goes too: a fade alone cuts a line in half, and dims text for the reader who asked for more contrast.
    Increase Contrast reaches this page on an iPhone.
    Reduce Transparency does not: WebKit has no query for it (bug 175497), so the glass itself has to
    be easy to read for everyone. The rule is here for the browsers that have it. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
   .navbar .pill{--glass:var(--card-background)}
-  .navbar::before{--fade:100%}
+  .navbar::before, .navbar::after{display:none}
 }
 @media (prefers-reduced-transparency: reduce){
   .navbar .pill{--glass:var(--card-background); -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::after{display:none}
+  .navbar::before, .navbar::after{display:none}
 }
 @media (prefers-contrast: more){
   .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::after{display:none}
+  .navbar::before, .navbar::after{display:none}
   .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{background:var(--text); color:var(--background)}
 }
 @media (forced-colors: active){
@@ -693,7 +691,10 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 .pastline{margin:0 0 1rem 0; color:var(--quiet); font-size:1rem}
 .pastline .d{font-weight:600}
 
+/* A drag of a few px on this row selected its words, and the browser then scrolled to keep them clear of
+   the pill, so the release landed off the row and the press was lost. The row is a control. */
 .day--past summary{
+  -webkit-user-select:none; user-select:none;
   list-style:none; cursor:pointer;
   display:flex; align-items:center; gap:.45rem;
   min-height:2.75rem; padding:.25rem 0;
