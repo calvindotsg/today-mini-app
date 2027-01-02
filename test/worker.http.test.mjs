@@ -368,14 +368,26 @@ test("the bar keeps its scroll edge effect, which is not decoration", async () =
   // and once in the forced-colours block that removes it -- so a bare selector match is satisfied
   // by the suppression rule alone. Measured: renaming the real rule and leaving the forced-colours
   // one kept this test GREEN with the effect gone. Match the opening declarations instead.
-  assert.match(body, /\.navbar::before\{\s*content:""; position:fixed/,
+  assert.match(body, /\.navbar::before\{\s*--fade:\d+%;\s*content:""; position:fixed/,
     "the effect is attached to the bar, so it hides with it");
   assert.match(body, /linear-gradient\(to top,/, "content dissolves upward into the page");
   // BOTH STOPS ARE THE GROUND. Apple: scroll edge effects "don't block or darken like overlays".
   // A literal colour here would be a scrim -- the decorative version the guidance rules out, and
   // wrong in at least one theme besides.
-  assert.doesNotMatch(body.slice(body.indexOf(".navbar::before{"), body.indexOf(".navbar::before{") + 400),
+  assert.doesNotMatch(body.slice(body.indexOf(".navbar::before{"), body.indexOf(".navbar .pill{")),
     /#[0-9a-fA-F]{6}|rgba?\(/, "the effect must be built from --background, never a literal scrim");
+});
+
+// His pick of 2 Jan 2027 is a pill of glass. Its two ways to go wrong draw a correct-looking page: a
+// word hidden to make the pill small (issue 91: it left the tab with no name), and glass with no
+// solid form for a reader who asked for contrast, the one such setting an iPhone passes to a page.
+test("the glass pill keeps its words, and turns solid for a reader who asks for contrast", async () => {
+  const body = await (await fetch(`${BASE}/`)).text();
+  const from = body.indexOf(".navbar{"), bar = body.slice(from, body.indexOf("@media print", from));
+  assert.match(bar, /\.navbar \.pill\{[^}]*[^-]backdrop-filter:blur\(/, "the pill is glass");
+  assert.doesNotMatch(body, /\.lbl[^{}]*\{[^}]*(display:none|visibility:hidden)/, "the word is the tab's only name");
+  const more = bar.slice(bar.indexOf("@media (prefers-contrast: more)"), bar.indexOf("@media (forced-colors"));
+  assert.match(more, /\.navbar \.pill\{--glass:var\(--background\);[^}]*[^-]backdrop-filter:none/, "no glass under Increase Contrast");
 });
 
 test("the header clears the status bar in BOTH of the launch states, not just the settled one", async () => {

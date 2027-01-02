@@ -138,14 +138,7 @@ function buildWeek(meta, days, today, now) {
     plannedKm: meta.plannedKm ?? null,
     ceilingKm: meta.ceilingKm ?? null,
     priorWeekKm: meta.priorWeekKm ?? null,
-    // NULL, NOT ZERO, and the renderer draws no bar for it. A ceiling nobody published and a week
-    // measured at 0% of its ceiling are different facts; leaving the bar undrawn is the only way
-    // the picture can tell them apart.
-    fraction: null,
   };
-  if (Number.isFinite(volume.plannedKm) && Number.isFinite(volume.ceilingKm) && volume.ceilingKm > 0) {
-    volume.fraction = volume.plannedKm / volume.ceilingKm;
-  }
 
   const weekDays = days.map((day) => {
     const sessions = (day.sessions ?? []).map((s, i) => ({

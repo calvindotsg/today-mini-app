@@ -145,7 +145,8 @@
   --radius-card:.5rem; --plate:2px 2px 0 var(--shadow);
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 
-  --nav-h:3rem;
+  /* The pill's whole height: a 3rem tab and .25rem of glass on each side. */
+  --nav-h:3.5rem;
 
   /* !! BOTH TERMS ARE LOAD-BEARING, AND EACH IS DEAD IN THE RUNTIME THE OTHER IS ALIVE IN.
      Inside Telegram's iOS webview `env(safe-area-inset-bottom)` resolves to 0 -- measured, and
@@ -157,7 +158,10 @@
      other term looks redundant and deleting it puts the navigation under the home indicator on
      every device that uses the half you removed. The floor keeps the pill off the screen edge
      where both are zero. */
-  --nav-inset:max(var(--sa-bottom, 0px), env(safe-area-inset-bottom), 0.5rem);
+  --nav-inset:max(var(--sa-bottom, 0px), env(safe-area-inset-bottom), .75rem);
+  /* How far up the page starts to dissolve under the pill. The page's own foot clears it, so the
+     last line always comes to rest above it. */
+  --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 1rem);
 }
 
 @media (prefers-contrast: more){
@@ -165,7 +169,8 @@
 }
 
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+/* Something reached with Tab stops above the pill, never under it. */
+html{-webkit-text-size-adjust:100%; scroll-padding-bottom:var(--nav-edge)}
 body{
   margin:0; background:var(--background); color:var(--text);
   font-family:var(--sans); font-size:1rem; line-height:1.5;
@@ -211,7 +216,7 @@ body{
   padding-top:calc(max(env(safe-area-inset-top), var(--sa-top, 0px)) + var(--top-gap, 1.25rem));
   padding-right:max(1rem, env(safe-area-inset-right));
   padding-left:max(1rem, env(safe-area-inset-left));
-  padding-bottom:calc(var(--nav-h) + var(--nav-inset) + 1.5rem);
+  padding-bottom:calc(var(--nav-edge) + .5rem);
   /* 320 px is the floor this must work at. Everything below sizes off the viewport, never a
      fixed width, and the one long-word field (place) gets an explicit break. */
   max-width:34rem; margin-inline:auto;
@@ -414,41 +419,95 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    once the only way off the week; on a real iPhone it rendered, did nothing, and left the screen a
    dead end. This bar is drawn by this page, from this page's own data.
 
-   OPAQUE, SO NO TEXT SHOWS BEHIND IT. It was a floating glass capsule, and the plan's numbers were
-   read through it or lost under it (issue 91).
+   A FLOATING PILL OF GLASS, his pick of 2 Jan 2027, drawn from Apple's current guidance for Liquid
+   Glass (Human Interface Guidelines: Tab bars, Materials, Color, Scroll views). The web has the
+   blur and none of the rest: no bending of light, and no switch to dark glass over dark content.
+   So the legibility comes from this page: dense glass, ink at full strength, and the edge effect.
+
+   ITS COLOURS ARE THIS PAGE'S TOKENS, mixed. Nothing here is a literal colour.
 
    NOT THE ARIA TABS PATTERN: `role="tablist"` would replace the nav landmark. Two buttons and
-   `aria-current` say the same thing. Both words stay at every size, because the word is the name. */
+   `aria-current` say the same thing. Both words stay at every size, because the word is the name:
+   the bar that shrank on scroll lost them for the eye and for a screen reader (issue 91). */
 .navbar{
-  position:fixed; left:0; right:0; bottom:0; z-index:10;
+  position:fixed; left:0; right:0; bottom:var(--nav-inset); z-index:10;
   display:flex; justify-content:center;
-  background:var(--background); border-top:1px solid var(--hairline);
-  padding:.25rem max(1rem, env(safe-area-inset-right)) var(--nav-inset) max(1rem, env(safe-area-inset-left));
+  /* Only the pill is a target. The rest of this box must not eat a tap meant for the page. */
+  pointer-events:none;
 }
 /* This rule is what makes `hidden` work here: the class above sets `display`, which beats the
    attribute. Without it a refusal draws an empty bar. */
 .navbar[hidden]{display:none}
-.navbar .pill{display:flex; gap:.5rem; width:100%; max-width:32rem}
+/* THE SCROLL EDGE EFFECT. Apple draws it for its own bars and asks a custom bar to add it. It blurs
+   the page and thins it towards the page's own ground, so a line of numbers goes out of focus
+   before it meets the pill, and is never half read beside it. Not a scrim: both stops are
+   --background. The mask lets the blur fade in, where a plain box would show its top edge. */
+.navbar::before{
+  --fade:32%;
+  content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge);
+  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 62%, transparent 100%);
+  -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
+  -webkit-mask-image:linear-gradient(to top, currentColor 72%, transparent); mask-image:linear-gradient(to top, currentColor 72%, transparent);
+}
+.navbar .pill{
+  --glass:color-mix(in srgb, var(--background) 48%, transparent);
+  --glass-edge:color-mix(in srgb, var(--text) 16%, transparent);
+  --glass-rim:transparent;
+  position:relative; pointer-events:auto;
+  display:flex; gap:.25rem; padding:.25rem; border-radius:999px;
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(8px) saturate(180%); backdrop-filter:blur(8px) saturate(180%);
+  /* Drawn as shadows so the edge takes no room: the line round the glass, the light on
+     its top lip, then its lift. */
+  box-shadow:0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-rim), 0 .5rem 1.5rem color-mix(in srgb, black 16%, transparent);
+}
+/* `light-dark` follows color-scheme, which all three theme states pin, so it needs no fourth block. */
+@supports (color: light-dark(white, black)){
+  .navbar .pill{--glass-rim:light-dark(white, color-mix(in srgb, var(--text) 24%, transparent))}
+}
 .navbar .chip{
-  flex:1; flex-direction:column; gap:.125rem; min-height:var(--nav-h);
-  border:0; border-radius:var(--radius-card); background:transparent;
-  text-transform:none; letter-spacing:normal; font-weight:500; line-height:1.2; color:var(--quiet);
+  flex-direction:column; gap:.125rem; min-width:min(6rem, 42vw); min-height:3rem; padding:.25rem .75rem;
+  border:0; border-radius:999px; background:transparent;
+  text-transform:none; letter-spacing:normal; font-size:.875rem; font-weight:500; line-height:1.2; color:var(--text);
 }
 .navbar .tabmark{
   width:1.375rem; height:1.375rem; display:block; flex:none;
   fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
 }
 @media (hover: hover){
-  .navbar .chip:hover{background:var(--fill); color:var(--text)}
+  .navbar .chip:hover{background:var(--fill)}
 }
-.navbar .chip:active{background:var(--hairline); color:var(--text)}
-/* The current screen is told by a ground and a weight, never by colour alone. */
-.navbar .chip[aria-current=page]{background:var(--fill); color:var(--text); font-weight:700}
+.navbar .chip:active{background:var(--hairline)}
+/* The current screen is told by a ground, a weight and a heavier mark, and by the app's own colour
+   last, never by colour alone. Its ground is nearly solid, because the red is readable on a light ground
+   only, and the black theme button scrolls under it. Ink on the clear glass holds over anything. */
+.navbar .chip[aria-current=page]{--tab:color-mix(in srgb, var(--text) 9%, var(--background)); background:color-mix(in srgb, var(--tab) 88%, transparent); color:var(--accent); font-weight:700}
+.navbar .chip[aria-current=page] .tabmark{stroke-width:2.2}
 @media (hover: hover){
-  .navbar .chip[aria-current=page]:hover{background:color-mix(in srgb, var(--text) 12%, transparent)}
+  .navbar .chip[aria-current=page]:hover{background:var(--tab)}
 }
-.navbar .chip[aria-current=page]:active{background:var(--hairline)}
+.navbar .chip[aria-current=page]:active{background:color-mix(in srgb, var(--text) 6%, var(--tab))}
+
+/* WHERE THE GLASS GIVES WAY TO A SOLID PILL. With no blur the fade does the edge effect's whole job.
+   Increase Contrast reaches this page on an iPhone.
+   Reduce Transparency does not: WebKit has no query for it (bug 175497), so the glass itself has to
+   be easy to read for everyone. The rule is here for the browsers that have it. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+  .navbar .pill{--glass:var(--card-background)}
+  .navbar::before{--fade:92%}
+}
+@media (prefers-reduced-transparency: reduce){
+  .navbar .pill{--glass:var(--card-background); -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{--fade:92%; -webkit-backdrop-filter:none; backdrop-filter:none}
+}
+@media (prefers-contrast: more){
+  .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{--fade:92%; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{background:var(--text); color:var(--background)}
+}
 @media (forced-colors: active){
+  .navbar::before{display:none}
+  .navbar .pill{background:Canvas; border:1px solid CanvasText}
   .navbar .chip[aria-current=page]{forced-color-adjust:none; background:Highlight; color:HighlightText}
 }
 

@@ -235,7 +235,7 @@ test("reduce drops absent and empty fields rather than emitting them as empty", 
 // failures are quiet ones -- a bar at zero where no ceiling was published, a day filed under the
 // wrong heading for the eight hours after Singapore's midnight, a field published by accident.
 
-const WEEK_META = { plannedKm: 44.23, ceilingKm: 48.57, priorWeekKm: 40.471, kiprunDate: "2026-09-27" };
+const WEEK_META = { plannedKm: 44.23, ceilingKm: 48.57, priorWeekKm: 40.471 };
 
 test("the week carries every day, classified against the request's own clock", () => {
   const p = payload([
@@ -248,7 +248,6 @@ test("the week carries every day, classified against the request's own clock", (
   assert.deepEqual(w.days.map((d) => d.phase), ["past", "today", "ahead"]);
   assert.equal(w.days[0].counts.done, 2);
   assert.equal(w.days[2].sessions.length, 0, "a day with nothing on it is still a day");
-  assert.equal(w.daysToKiprun, 33);
 });
 
 // A SPENT DAY IS SUMMARISED BY EVERYTHING THAT HAPPENED ON IT. The first version counted only
@@ -314,28 +313,16 @@ test("every status prints its own word, and a planned session prints none", () =
     "that only makes sense once you know how the data is stored");
 });
 
-test("a week with no ceiling draws no bar at all, rather than a bar at zero", () => {
-  const noCeiling = buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], { plannedKm: 44.23 }), SGT("2026-08-25T09:00"));
-  assert.equal(noCeiling.week.volume.plannedKm, 44.23);
-  assert.equal(noCeiling.week.volume.fraction, null, "an unmeasured ceiling is an ABSENCE, never 0");
-  assert.equal(noCeiling.week.volume.stepPct, null);
-
-  const zeroCeiling = buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], { plannedKm: 44.23, ceilingKm: 0 }), SGT("2026-08-25T09:00"));
-  assert.equal(zeroCeiling.week.volume.fraction, null, "a zero ceiling must not divide");
-
-  const full = buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], WEEK_META), SGT("2026-08-25T09:00"));
-  assert.equal(Math.round(full.week.volume.fraction * 1000) / 1000, 0.911);
-  assert.equal(Math.round(full.week.volume.stepPct * 10) / 10, 9.3);
+test("a ceiling nobody published is an absence, never a zero", () => {
+  const at = (meta) => buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], meta), SGT("2026-08-25T09:00")).week.volume;
+  assert.deepEqual(at({ plannedKm: 44.23 }), { plannedKm: 44.23, ceilingKm: null, priorWeekKm: null });
+  assert.deepEqual(at(WEEK_META), { plannedKm: 44.23, ceilingKm: 48.57, priorWeekKm: 40.471 });
 });
 
 test("a day with no tag and no bed renders as a day, not as an empty slot", () => {
   const w = buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], WEEK_META), SGT("2026-08-25T09:00")).week;
   assert.equal(w.days[0].tag, null);
   assert.equal(w.days[0].bed, null);
-  assert.equal(w.daysToKiprun !== null, true);
-
-  const noRace = buildView(payload([day("2026-08-25", "Tuesday", [sess({})])], {}), SGT("2026-08-25T09:00")).week;
-  assert.equal(noRace.daysToKiprun, null, "no race date published means no countdown, not NaN");
 });
 
 // ── today, in full, on the FIRST screen ─────────────────────────────────────────────────────

@@ -10,7 +10,7 @@ cost a session.
 
 | Task | Command |
 |---|---|
-| Test | `npm test` (207 tests) — **serialised**, see below |
+| Test | `npm test` (208 tests) — **serialised**, see below |
 | Merge gate | `./gate` (CI's PR checks, one command); last line `GATE <passed>/<total> failed=<n> notrun=<n> needs-calvin=<reason\|none>` |
 | Auth suite only | `npm run test:auth` (Telegram) · `npm run test:web` (browser/PWA) |
 | Dev server | `npm run dev` |
@@ -61,9 +61,14 @@ reasons that field stays refused.
 draw Telegram's arrow; on a real iPhone that gate was open, the arrow rendered and was **inert**, and
 the week had no exit. See the comment above `installReceiver` in `src/app.html` for why it was dead.
 
-What satisfies it is a fixed **Liquid Glass navigation bar** in the thumb zone on both screens —
-drawn by this page, from this page's own data, on screen at every scroll position. Telegram's arrow
-is also set up and routed, so the way back is drawn twice, and neither copy depends on scrolling.
+What satisfies it is a fixed **Liquid Glass pill** in the thumb zone on both screens (Calvin's pick,
+2 Jan 2027, over a solid bar) — drawn by this page, from this page's own data, on screen at every
+scroll position. Telegram's arrow is also set up and routed, so the way back is drawn twice, and
+neither copy depends on scrolling.
+
+⚠️ **Judge the glass in a browser that draws it.** Playwright's headless Chromium lays the blur over
+the sharp text, and its headless WebKit draws no blur at all (both measured 2 Jan 2027). Full Chrome
+with its graphics chip draws it right. An iPhone is the last word.
 
 🔴 **`renderNav` hides the bar on `!view.ok` and NOTHING ELSE**, and that line is load-bearing in two
 directions. Apple: *"Don't disable or hide tab bar buttons, even when their content is unavailable…
