@@ -444,12 +444,19 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    --background. The mask lets the blur fade in, where a plain box would show its top edge. */
 .navbar::before{
   --fade:45%;
-  content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge);
+  content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge); z-index:-1;
   /* Both reach full strength a little above the pill's top edge, so that edge never cuts a sharp line. */
   --full:calc(var(--nav-h) + var(--nav-inset) + .5rem);
   background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 35%, color-mix(in srgb, var(--background) var(--fade), transparent) var(--full), transparent 100%);
   -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
-  -webkit-mask-image:linear-gradient(to top, currentColor var(--full), transparent); mask-image:linear-gradient(to top, currentColor var(--full), transparent);
+  -webkit-mask-image:linear-gradient(to top, currentColor var(--full), transparent calc(100% - .75rem)); mask-image:linear-gradient(to top, currentColor var(--full), transparent calc(100% - .75rem));
+}
+/* A light blur first, so the focus goes in two steps. One blur fading in lays a soft copy of a line
+   over the sharp one, and the line looks cut. */
+.navbar::after{
+  content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge); z-index:-1;
+  -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  -webkit-mask-image:linear-gradient(to top, currentColor calc(100% - .75rem), transparent); mask-image:linear-gradient(to top, currentColor calc(100% - .75rem), transparent);
 }
 .navbar .pill{
   --glass:color-mix(in srgb, var(--background) 48%, transparent);
@@ -511,14 +518,16 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 @media (prefers-reduced-transparency: reduce){
   .navbar .pill{--glass:var(--card-background); -webkit-backdrop-filter:none; backdrop-filter:none}
   .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::after{display:none}
 }
 @media (prefers-contrast: more){
   .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
   .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::after{display:none}
   .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{background:var(--text); color:var(--background)}
 }
 @media (forced-colors: active){
-  .navbar::before{display:none}
+  .navbar::before, .navbar::after{display:none}
   .navbar .pill{background:Canvas; border:1px solid CanvasText}
   .navbar .chip[aria-current=page]{forced-color-adjust:none; background:Highlight; color:HighlightText}
 }
