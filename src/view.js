@@ -57,14 +57,6 @@ function addDays(isoDate, n) {
   return new Date(t + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Whole days between two YYYY-MM-DD, both read at UTC midnight so the span is exact. */
-function daysBetween(fromIso, toIso) {
-  const a = Date.parse(`${fromIso}T00:00:00Z`);
-  const b = Date.parse(`${toIso}T00:00:00Z`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
-  return Math.round((b - a) / 86_400_000);
-}
-
 // THE WORD EACH STATUS PRINTS, decided here rather than in the renderer.
 //
 // The design system's rule is that where two states share a treatment, the WORD carries the
@@ -79,6 +71,46 @@ const STATUS_WORDS = {
   missed: "missed",
   skipped_by_design: "skipped",
 };
+
+// The first word of a `kind` that leaves no Strava record. A rest day is never "not recorded".
+// The publisher's NOT_TRAINING is the same list; test/view.test.mjs holds the two equal.
+export const NO_RECORD = ["appointment", "bed", "check", "commitment", "evening", "kit", "meeting", "note", "pickup", "rest",
+  "scan", "social", "travel", "wake"];
+const leavesRecord = (s) => !NO_RECORD.includes(String(s.kind ?? "").trim().split(/[\s·|,-]+/)[0].toLowerCase());
+
+/** The distance a session plans, from its own figures: {v: "60 km", l: "distance"} -> 60. Null for "6 to 8 km". */
+function plannedKmOf(s) {
+  const n = (Array.isArray(s.numbers) ? s.numbers : []).find((e) => /^distance$/i.test(e?.l ?? ""));
+  const m = /^(\d+(?:\.\d+)?) ?km$/.exec(n?.v ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** What the week does for his races. Null when the week says nothing about them. */
+function buildGoals(meta) {
+  const g = meta.goals;
+  if (!g || typeof g !== "object") return null;
+  const plannedKm = Number.isFinite(meta.plannedKm) ? meta.plannedKm : null;
+  const doneKm = Number.isFinite(meta.doneKm) ? meta.doneKm : null;
+  return {
+    status: g.status ?? null,
+    why: g.why ?? null,
+    next: g.next ?? null,
+    plannedKm,
+    doneKm,
+    // Null, not zero, when either side is unknown: an undrawn bar and an empty one are two facts.
+    fraction: doneKm !== null && plannedKm > 0 ? doneKm / plannedKm : null,
+  };
+}
+
+/** What goes first when the week gets full. A session leaves the list when its day is over. */
+function buildGiveWay(giveWay, today) {
+  if (!giveWay || typeof giveWay !== "object") return null;
+  const open = (e) => Boolean(e) && (!e.date || e.date >= today);
+  const order = (giveWay.order ?? []).filter(open).map((e) => e.what);
+  const last = open(giveWay.last) ? giveWay.last.what : null;
+  const never = giveWay.never ?? [];
+  return order.length || last || never.length ? { order, last, never } : null;
+}
 
 /** A session's address inside the payload: the day it is on, and its position in that day. */
 function sessionKey(date, index) {
@@ -125,7 +157,10 @@ function buildWeek(meta, days, today) {
       statusWord: Object.prototype.hasOwnProperty.call(STATUS_WORDS, s.status)
         ? STATUS_WORDS[s.status]
         : String(s.status).replace(/_/g, " "),
+      plannedKm: plannedKmOf(s),
     }));
+    // One session with a recorded distance can speak for the day. Two cannot: a run and a ride do not add up.
+    const measured = sessions.filter((s) => Number.isFinite(s.doneKm));
     return {
       date: day.date,
       dow: day.dow ?? "",
@@ -147,17 +182,17 @@ function buildWeek(meta, days, today) {
         done: sessions.filter((s) => s.status === "done").length,
         missed: sessions.filter((s) => s.status === "missed").length,
         skipped: sessions.filter((s) => s.status === "skipped_by_design").length,
-        other: sessions.filter((s) => !["done", "missed", "skipped_by_design"].includes(s.status)).length,
+        other: sessions.filter((s) => !["done", "missed", "skipped_by_design"].includes(s.status) && leavesRecord(s)).length,
       },
+      km: measured.length === 1 ? { done: measured[0].doneKm, planned: measured[0].plannedKm } : null,
     };
   });
 
   return {
     days: weekDays,
     volume,
-    // The countdown the artifact carries in its masthead. `kiprunDate` has been published and
-    // never rendered since the first version; this is the whole cost of showing it.
-    daysToKiprun: meta.kiprunDate ? daysBetween(today, meta.kiprunDate) : null,
+    goals: buildGoals(meta),
+    giveWay: buildGiveWay(meta.giveWay, today),
   };
 }
 
