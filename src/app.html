@@ -161,7 +161,7 @@
   --nav-inset:max(var(--sa-bottom, 0px), env(safe-area-inset-bottom), .75rem);
   /* How far up the page starts to dissolve under the pill. The page's own foot clears it, so the
      last line always comes to rest above it. */
-  --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 1rem);
+  --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 2.5rem);
 }
 
 @media (prefers-contrast: more){
@@ -216,7 +216,7 @@ body{
   padding-top:calc(max(env(safe-area-inset-top), var(--sa-top, 0px)) + var(--top-gap, 1.25rem));
   padding-right:max(1rem, env(safe-area-inset-right));
   padding-left:max(1rem, env(safe-area-inset-left));
-  padding-bottom:calc(var(--nav-edge) + .5rem);
+  padding-bottom:var(--nav-edge);
   /* 320 px is the floor this must work at. Everything below sizes off the viewport, never a
      fixed width, and the one long-word field (place) gets an explicit break. */
   max-width:34rem; margin-inline:auto;
@@ -443,11 +443,13 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    before it meets the pill, and is never half read beside it. Not a scrim: both stops are
    --background. The mask lets the blur fade in, where a plain box would show its top edge. */
 .navbar::before{
-  --fade:32%;
+  --fade:45%;
   content:""; position:fixed; left:0; right:0; bottom:0; height:var(--nav-edge);
-  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 62%, transparent 100%);
+  /* Both reach full strength a little above the pill's top edge, so that edge never cuts a sharp line. */
+  --full:calc(var(--nav-h) + var(--nav-inset) + .5rem);
+  background:linear-gradient(to top, var(--background) 0%, color-mix(in srgb, var(--background) var(--fade), transparent) 35%, color-mix(in srgb, var(--background) var(--fade), transparent) var(--full), transparent 100%);
   -webkit-backdrop-filter:blur(7px); backdrop-filter:blur(7px);
-  -webkit-mask-image:linear-gradient(to top, currentColor 72%, transparent); mask-image:linear-gradient(to top, currentColor 72%, transparent);
+  -webkit-mask-image:linear-gradient(to top, currentColor var(--full), transparent); mask-image:linear-gradient(to top, currentColor var(--full), transparent);
 }
 .navbar .pill{
   --glass:color-mix(in srgb, var(--background) 48%, transparent);
@@ -463,7 +465,11 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 }
 /* `light-dark` follows color-scheme, which all three theme states pin, so it needs no fourth block. */
 @supports (color: light-dark(white, black)){
-  .navbar .pill{--glass-rim:light-dark(white, color-mix(in srgb, var(--text) 24%, transparent))}
+  /* Dark glass is lighter than the page under it, or the pill is only an outline. */
+  .navbar .pill{
+    --glass:color-mix(in srgb, light-dark(var(--background), color-mix(in srgb, var(--text) 16%, var(--background))) 56%, transparent);
+    --glass-rim:light-dark(white, color-mix(in srgb, var(--text) 24%, transparent));
+  }
 }
 .navbar .chip{
   flex-direction:column; gap:.125rem; min-width:min(6rem, 42vw); min-height:3rem; padding:.25rem .75rem;
@@ -481,12 +487,18 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 /* The current screen is told by a ground, a weight and a heavier mark, and by the app's own colour
    last, never by colour alone. Its ground is nearly solid, because the red is readable on a light ground
    only, and the black theme button scrolls under it. Ink on the clear glass holds over anything. */
-.navbar .chip[aria-current=page]{--tab:color-mix(in srgb, var(--text) 9%, var(--background)); background:color-mix(in srgb, var(--tab) 88%, transparent); color:var(--accent); font-weight:700}
+.navbar .chip[aria-current=page]{--tab:color-mix(in srgb, var(--text) var(--lift, 9%), var(--background)); background:color-mix(in srgb, var(--tab) 88%, transparent); color:var(--accent); font-weight:700}
 .navbar .chip[aria-current=page] .tabmark{stroke-width:2.2}
 @media (hover: hover){
   .navbar .chip[aria-current=page]:hover{background:var(--tab)}
 }
 .navbar .chip[aria-current=page]:active{background:color-mix(in srgb, var(--text) 6%, var(--tab))}
+
+/* The chosen tab keeps its distance from the lighter dark glass. */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]) .navbar{--lift:22%}
+}
+:root[data-theme=dark] .navbar{--lift:22%}
 
 /* WHERE THE GLASS GIVES WAY TO A SOLID PILL. With no blur the fade does the edge effect's whole job.
    Increase Contrast reaches this page on an iPhone.
@@ -494,15 +506,15 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    be easy to read for everyone. The rule is here for the browsers that have it. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
   .navbar .pill{--glass:var(--card-background)}
-  .navbar::before{--fade:92%}
+  .navbar::before{--fade:100%}
 }
 @media (prefers-reduced-transparency: reduce){
   .navbar .pill{--glass:var(--card-background); -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::before{--fade:92%; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
 }
 @media (prefers-contrast: more){
   .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
-  .navbar::before{--fade:92%; -webkit-backdrop-filter:none; backdrop-filter:none}
+  .navbar::before{--fade:100%; -webkit-backdrop-filter:none; backdrop-filter:none}
   .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{background:var(--text); color:var(--background)}
 }
 @media (forced-colors: active){
