@@ -379,13 +379,22 @@ test("the bar keeps its scroll edge effect, which is not decoration", async () =
 });
 
 // His pick of 2 Jan 2027 is a pill of glass. Its two ways to go wrong draw a correct-looking page: a
-// word hidden to make the pill small (issue 91: it left the tab with no name), and glass with no
-// solid form for a reader who asked for contrast, the one such setting an iPhone passes to a page.
-test("the glass pill keeps its words, and turns solid for a reader who asks for contrast", async () => {
+// tab whose name goes when the small pill drops its word (issue 91), and glass with
+// no solid form for a reader who asked for contrast, the one such setting an iPhone passes to a page.
+test("each tab keeps its name when the pill is small, and the name is read once", async () => {
+  const body = await (await fetch(`${BASE}/`)).text();
+  assert.match(body, /\.navbar\[data-min\] \.lbl\{/, "the small pill drops its words");
+  const chip = body.slice(body.indexOf("function navChip("), body.indexOf("function renderNav("));
+  assert.match(chip, /^ +b\.setAttribute\("aria-label", label\);/m, "the name is on the button, not in the word");
+  const mark = body.slice(body.indexOf("function tabMark("), body.indexOf("function navChip("));
+  assert.match(mark, /svg\.setAttribute\("aria-hidden", "true"\)/, "a named mark would read the name twice");
+  assert.match(body, /\.navbar\[data-min\] \.chip\{[^}]*min-height:2\.75rem/, "the small tab keeps its tap size");
+});
+
+test("the glass pill is glass, and turns solid for a reader who asks for contrast", async () => {
   const body = await (await fetch(`${BASE}/`)).text();
   const from = body.indexOf(".navbar{"), bar = body.slice(from, body.indexOf("@media print", from));
   assert.match(bar, /\.navbar \.pill\{[^}]*[^-]backdrop-filter:blur\(/, "the pill is glass");
-  assert.doesNotMatch(body, /\.lbl[^{}]*\{[^}]*(display:none|visibility:hidden)/, "the word is the tab's only name");
   const more = bar.slice(bar.indexOf("@media (prefers-contrast: more)"), bar.indexOf("@media (forced-colors"));
   assert.match(more, /\.navbar \.pill\{--glass:var\(--background\);[^}]*[^-]backdrop-filter:none/, "no glass under Increase Contrast");
 });

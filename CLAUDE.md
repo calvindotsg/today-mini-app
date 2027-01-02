@@ -10,7 +10,7 @@ cost a session.
 
 | Task | Command |
 |---|---|
-| Test | `npm test` (208 tests) — **serialised**, see below |
+| Test | `npm test` (209 tests) — **serialised**, see below |
 | Merge gate | `./gate` (CI's PR checks, one command); last line `GATE <passed>/<total> failed=<n> notrun=<n> needs-calvin=<reason\|none>` |
 | Auth suite only | `npm run test:auth` (Telegram) · `npm run test:web` (browser/PWA) |
 | Dev server | `npm run dev` |
@@ -64,7 +64,8 @@ the week had no exit. See the comment above `installReceiver` in `src/app.html` 
 What satisfies it is a fixed **Liquid Glass pill** in the thumb zone on both screens (Calvin's pick,
 2 Jan 2027, over a solid bar) — drawn by this page, from this page's own data, on screen at every
 scroll position. Telegram's arrow is also set up and routed, so the way back is drawn twice, and
-neither copy depends on scrolling.
+neither copy depends on scrolling. On a scroll down the pill drops its words and keeps its marks (his
+pick, the same evening); the name is an `aria-label`, so it stays at both sizes.
 
 ⚠️ **Judge the glass in a browser that draws it.** Playwright's headless Chromium lays the blur over
 the sharp text, and its headless WebKit draws no blur at all (both measured 2 Jan 2027). Full Chrome

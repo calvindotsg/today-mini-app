@@ -427,11 +427,12 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
    ITS COLOURS ARE THIS PAGE'S TOKENS, mixed. Nothing here is a literal colour.
 
    NOT THE ARIA TABS PATTERN: `role="tablist"` would replace the nav landmark. Two buttons and
-   `aria-current` say the same thing. Both words stay at every size, because the word is the name:
-   the bar that shrank on scroll lost them for the eye and for a screen reader (issue 91). */
+   `aria-current` say the same thing. On a scroll down the pill drops its words and keeps its marks,
+   his pick too. The name is an `aria-label` on the button, so it is there at both sizes (issue 91). */
 .navbar{
   position:fixed; left:0; right:0; bottom:var(--nav-inset); z-index:10;
   display:flex; justify-content:center;
+  --ease:cubic-bezier(.32,.72,0,1);
   /* Only the pill is a target. The rest of this box must not eat a tap meant for the page. */
   pointer-events:none;
 }
@@ -462,7 +463,7 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
   --glass-edge:color-mix(in srgb, var(--text) 16%, transparent);
   --glass-rim:transparent;
   position:relative; pointer-events:auto;
-  display:flex; gap:.25rem; padding:.25rem; border-radius:999px;
+  display:flex; gap:.25rem; padding:.25rem; border-radius:999px; transition:padding .3s var(--ease);
   background:var(--glass);
   -webkit-backdrop-filter:blur(8px) saturate(180%); backdrop-filter:blur(8px) saturate(180%);
   /* Drawn as shadows so the edge takes no room: the line round the glass, the light on
@@ -481,7 +482,9 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
   flex-direction:column; gap:.125rem; min-width:min(6rem, 42vw); min-height:3rem; padding:.25rem .75rem;
   border:0; border-radius:999px; background:transparent;
   text-transform:none; letter-spacing:normal; font-size:.875rem; font-weight:500; line-height:1.2; color:var(--text);
+  transition:color .3s, background-color .3s, min-width .3s var(--ease), min-height .3s var(--ease), padding .3s var(--ease), gap .3s var(--ease);
 }
+.navbar .lbl{max-height:1.2em; overflow:hidden; transition:max-height .3s var(--ease), opacity .2s}
 .navbar .tabmark{
   width:1.375rem; height:1.375rem; display:block; flex:none;
   fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
@@ -489,16 +492,24 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 @media (hover: hover){
   .navbar .chip:hover{background:var(--fill)}
 }
-.navbar .chip:active{background:var(--hairline)}
-/* The current screen is told by a ground, a weight and a heavier mark, and by the app's own colour
-   last, never by colour alone. Its ground is nearly solid, because the red is readable on a light ground
+.navbar .chip:active{background:var(--hairline); transition:none}
+/* The current screen is told by a ground and a filled mark, which hold with no word beside them, by a
+   weight, and by the app's own colour last, never by colour alone. Its ground is nearly solid, because the red is readable on a light ground
    only, and the black theme button scrolls under it. Ink on the clear glass holds over anything. */
 .navbar .chip[aria-current=page]{--tab:color-mix(in srgb, var(--text) var(--lift, 9%), var(--background)); background:color-mix(in srgb, var(--tab) 88%, transparent); color:var(--accent); font-weight:700}
-.navbar .chip[aria-current=page] .tabmark{stroke-width:2.2}
+.navbar .chip[aria-current=page] .shape{fill:currentColor}
+.navbar .chip[aria-current=page] .cut{stroke:var(--tab); stroke-width:2}
 @media (hover: hover){
   .navbar .chip[aria-current=page]:hover{background:var(--tab)}
 }
 .navbar .chip[aria-current=page]:active{background:color-mix(in srgb, var(--text) 6%, var(--tab))}
+
+/* THE SMALL PILL: marks only. The height a finger gets stays at 2.75rem, and the edge effect comes
+   down with the pill, because both are built from --nav-h. */
+.navbar[data-min]{--nav-h:3.125rem; --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 2.5rem)}
+.navbar[data-min] .pill{padding:.1875rem}
+.navbar[data-min] .chip{min-width:3.25rem; min-height:2.75rem; padding:0; gap:0}
+.navbar[data-min] .lbl{max-height:0; opacity:0}
 
 /* The chosen tab keeps its distance from the lighter dark glass. */
 @media (prefers-color-scheme: dark){
@@ -522,12 +533,12 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 @media (prefers-contrast: more){
   .navbar .pill{--glass:var(--background); --glass-edge:var(--text); --glass-rim:transparent; -webkit-backdrop-filter:none; backdrop-filter:none}
   .navbar::before, .navbar::after{display:none}
-  .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{background:var(--text); color:var(--background)}
+  .navbar .chip[aria-current=page], .navbar .chip[aria-current=page]:hover{--tab:var(--text); background:var(--text); color:var(--background)}
 }
 @media (forced-colors: active){
   .navbar::before, .navbar::after{display:none}
   .navbar .pill{background:Canvas; border:1px solid CanvasText}
-  .navbar .chip[aria-current=page]{forced-color-adjust:none; background:Highlight; color:HighlightText}
+  .navbar .chip[aria-current=page]{--tab:Highlight; forced-color-adjust:none; background:Highlight; color:HighlightText}
 }
 
 /* On paper nothing can be opened, so a past day prints what it holds, and the bar stays off. */
@@ -1317,9 +1328,11 @@ details[open] > summary .disc{transform:rotate(90deg)}
   // label -- so the bar borrows its marks from the platform's vocabulary the same way it borrows
   // its material. A clock for the session in front of you, a calendar for the seven days.
   // They reach nothing outside `.navbar`.
+  // Each is a shape and the lines cut into it: the chosen tab fills the shape, and the lines must
+  // then show against it.
   var TAB_PATHS = {
-    today: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.75V12.25l3 1.75",
-    week: "M6.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11A2.5 2.5 0 016.5 4zM4 9.5h16M8 2.75v2.5M16 2.75v2.5",
+    today: { shape: "M12 3a9 9 0 100 18 9 9 0 000-18z", cut: "M12 7.75V12.25l3 1.75" },
+    week: { shape: "M6.5 4h11A2.5 2.5 0 0120 6.5v11a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-11A2.5 2.5 0 016.5 4zM8 2.75v2.5M16 2.75v2.5", cut: "M5 9.5h14" },
   };
 
   function tabMark(name) {
@@ -1327,13 +1340,16 @@ details[open] > summary .disc{transform:rotate(90deg)}
     var svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "tabmark");
     svg.setAttribute("viewBox", "0 0 24 24");
-    // The label beneath it is the accessible name, so the mark is decoration to the tree -- the
+    // The button carries the accessible name, so the mark is decoration to the tree -- the
     // same idiom the sport marks and the theme control's sun and moon already use.
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
-    var path = document.createElementNS(NS, "path");
-    path.setAttribute("d", TAB_PATHS[name]);
-    svg.appendChild(path);
+    ["shape", "cut"].forEach(function (part) {
+      var path = document.createElementNS(NS, "path");
+      path.setAttribute("class", part);
+      path.setAttribute("d", TAB_PATHS[name][part]);
+      svg.appendChild(path);
+    });
     return svg;
   }
 
@@ -1352,6 +1368,9 @@ details[open] > summary .disc{transform:rotate(90deg)}
     b.type = "button";
     if (mark) b.appendChild(tabMark(mark));
     add(b, el("span", "lbl", label));
+    // The small pill hides the word. An aria-label replaces the word as the name rather than adding
+    // to it, so the tab is named at both sizes and read once.
+    b.setAttribute("aria-label", label);
     if (isCurrent) b.setAttribute("aria-current", "page");
     b.addEventListener("click", onClick);
     return b;
@@ -1380,6 +1399,27 @@ details[open] > summary .disc{transform:rotate(90deg)}
     add(pillEl, navChip("Week", function () { show("week"); }, screen === "week", "week"));
     navEl.hidden = false;
   }
+
+  // SMALL ON A SCROLL DOWN, FULL ON A SCROLL UP AND AT THE TOP, as Apple's own bar does when an app
+  // asks for it. The 8px step ignores a resting finger. The position is held inside the page, or the
+  // bounce at an iPhone page's end reads as a scroll up. Asked each time rather than once: a reader
+  // can turn Reduce Motion on with the page open, and then the pill stays full and still.
+  var lastY = 0, ticking = false;
+  var still = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(function () {
+      ticking = false;
+      var end = document.documentElement.scrollHeight - window.innerHeight;
+      var y = Math.max(0, Math.min(window.pageYOffset, end));
+      if (y > 24 && Math.abs(y - lastY) < 8) return;
+      navEl.toggleAttribute("data-min", !still.matches && y > 24 && y > lastY);
+      lastY = y;
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
 
   /** One decimal, and no trailing ".0" -- 44.23 is 44.2 km and 18 is 18 km, never 18.0. */
   function fmtKm(n) {
@@ -1866,6 +1906,8 @@ details[open] > summary .disc{transform:rotate(90deg)}
     // A swapped screen starts at its own top. Without this, returning from the foot of a scrolled
     // week lands the reader partway down a layout that is no longer there.
     window.scrollTo(0, 0);
+    lastY = 0;
+    navEl.removeAttribute("data-min");
     // !! preventScroll IS LOAD-BEARING, AND WITHOUT IT THE LINE ABOVE IS UNDONE. #root is taller
     // than the viewport, so focus() scrolls its top edge to the top of the scroll view -- which
     // scrolls away exactly the body's top padding and drops the header into the scroll edge
