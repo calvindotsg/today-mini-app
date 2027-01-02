@@ -484,7 +484,8 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
   text-transform:none; letter-spacing:normal; font-size:.875rem; font-weight:500; line-height:1.2; color:var(--text);
   transition:color .3s, background-color .3s, min-width .3s var(--ease), min-height .3s var(--ease), padding .3s var(--ease), gap .3s var(--ease);
 }
-.navbar .lbl{max-height:1.2em; overflow:hidden; transition:max-height .3s var(--ease), opacity .2s}
+/* A word fades whole, never cut by its own closing box: out at once, and in when there is room. */
+.navbar .lbl{max-height:1.2em; transition:max-height .3s var(--ease), opacity .15s .1s}
 .navbar .tabmark{
   width:1.375rem; height:1.375rem; display:block; flex:none;
   fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
@@ -509,7 +510,7 @@ footer.credit{margin-top:1.75rem; color:var(--quiet); font-size:1rem}
 .navbar[data-min]{--nav-h:3.125rem; --nav-edge:calc(var(--nav-h) + var(--nav-inset) + 2.5rem)}
 .navbar[data-min] .pill{padding:.1875rem}
 .navbar[data-min] .chip{min-width:3.25rem; min-height:2.75rem; padding:0; gap:0}
-.navbar[data-min] .lbl{max-height:0; opacity:0}
+.navbar[data-min] .lbl{max-height:0; opacity:0; transition:max-height .3s var(--ease), opacity .08s}
 
 /* The chosen tab keeps its distance from the lighter dark glass. */
 @media (prefers-color-scheme: dark){
