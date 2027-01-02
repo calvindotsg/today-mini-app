@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { reduceWeekState, ContractError } from "../src/reduce.js";
-import { buildView, parseSgt, sgtDate, STALE_AFTER_HOURS } from "../src/view.js";
+import { buildView, parseSgt, sgtDate, NO_RECORD, STALE_AFTER_HOURS } from "../src/view.js";
 
 const SGT = (s) => parseSgt(s);
 const GEN = "2026-08-24T05:00:00+08:00";
@@ -506,4 +507,115 @@ test("an unrecognised sport is dropped, and the session still publishes", () => 
   assert.equal("sport" in out.days[0].sessions[0], false);
   assert.equal(out.days[0].sessions[0].title, "Swim", "the session survives losing its mark");
   assert.equal(out.days[0].sessions[1].sport, "ride");
+});
+
+// ── recovery, goals and what gives way ──────────────────────────────────────────────────────────
+//
+// Every figure, race and title here is invented.
+
+const reduced = (meta, sessions = []) => reduceWeekState(
+  { meta: { ...META, ...meta }, days: [{ date: "2026-08-25", dow: "Tuesday", sessions }] }, { generatedAt: GEN });
+
+test("the allowlist reaches inside each figure and each thing to bring", () => {
+  const s = reduced({}, [
+    sess({ numbers: [{ v: "8 km", l: "distance", source: "x" }, { l: "pace" }, { v: 7, l: "n" }, null], bring: ["Water", { secret: 1 }, " "] }),
+    sess({ numbers: [{ l: "pace" }], bring: [7] }),
+  ]).days[0].sessions;
+  assert.deepEqual(s[0].numbers, [{ v: "8 km", l: "distance" }]);
+  assert.deepEqual(s[0].bring, ["Water"]);
+  assert.equal("numbers" in s[1] || "bring" in s[1], false, "nothing left to draw is an absent field");
+});
+
+test("the allowlist reaches inside the goals, and a status it does not know is dropped", () => {
+  const next = { what: "16 km in one run", by: "2026-09-13", race: "Harbour Half", raceDate: "2026-10-25" };
+  const goals = { status: "at risk", why: "You missed one run.", next };
+  assert.deepEqual(reduced({ goals: { ...goals, plan: "x", next: { ...next, note: "y" } } }).meta.goals, goals);
+  assert.deepEqual(reduced({ goals: { ...goals, status: "fine", next: { by: "2026-09-13" } } }).meta.goals, { why: goals.why },
+    "a date with nothing due on it is dropped too");
+  assert.equal("goals" in reduced({ goals: { status: "fine" } }).meta, false);
+  assert.equal("goals" in reduced({ goals: "at risk" }).meta, false);
+});
+
+test("the allowlist reaches inside the give-way list", () => {
+  const giveWay = { order: [{ what: "Stairs", date: "2026-08-29" }], last: { what: "Long run" }, never: ["Run twice in a day"] };
+  assert.deepEqual(reduced({ giveWay: {
+    order: [{ ...giveWay.order[0], why: "x" }, { date: "2026-08-29" }, null], last: { ...giveWay.last, date: "Sunday" },
+    never: ["Run twice in a day", "", 4], note: "x",
+  } }).meta.giveWay, giveWay);
+  assert.equal("giveWay" in reduced({ giveWay: { order: [], never: [] } }).meta, false);
+});
+
+test("run so far is measured against the plan only when both are known", () => {
+  const goals = { status: "on track" };
+  const at = (meta) => buildView(payload([], meta), SGT("2026-08-25T09:00")).week.goals;
+  assert.equal(at({ goals, plannedKm: 28, doneKm: 7 }).fraction, 0.25);
+  assert.equal(at({ goals, plannedKm: 28, doneKm: 0 }).fraction, 0, "nothing run yet is a measured zero");
+  assert.equal(at({ goals, plannedKm: 28 }).fraction, null, "no record read is not zero");
+  assert.equal(at({ goals, doneKm: 7 }).fraction, null);
+});
+
+test("a week from before these parts still builds, with the parts absent", () => {
+  const w = buildView(payload([day("2026-08-25", "Tuesday", [sess({ at: "2026-08-25T19:00" })])], WEEK_META), SGT("2026-08-25T09:00")).week;
+  assert.equal(w.goals, null);
+  assert.equal(w.giveWay, null);
+  assert.equal(w.days[0].km, null);
+  assert.equal(w.days.length, 1);
+});
+
+test("a session leaves the give-way list once it can no longer be dropped", () => {
+  const giveWay = {
+    order: [{ what: "Easy run", date: "2026-08-24" }, { what: "Easy swim", date: "2026-08-25" }, { what: "Gym", date: "2026-08-26" }, { what: "Mobility" }],
+    last: { what: "Long run", date: "2026-08-30" }, never: ["Run twice in a day"],
+  };
+  const days = (status) => [day("2026-08-25", "Tuesday", [
+    sess({ title: "Easy swim", at: "2026-08-25T19:00", status }), sess({ title: "Evening walk", at: "2026-08-25T21:00" }),
+  ])];
+  const order = (now, status = "planned") => buildView(payload(days(status), { giveWay }), SGT(now)).week.giveWay.order;
+  assert.deepEqual(order("2026-08-25T18:59"), ["Easy swim", "Gym", "Mobility"], "yesterday's run has gone");
+  assert.deepEqual(order("2026-08-25T19:00"), ["Gym", "Mobility"], "the swim has started; the later walk does not keep it");
+  assert.deepEqual(order("2026-08-25T09:00", "done"), ["Gym", "Mobility"], "a swim already done cannot be dropped");
+
+  const end = buildView(payload([], { giveWay }), SGT("2026-08-31T09:00")).week.giveWay;
+  assert.equal(end.last, null);
+  assert.deepEqual(end.never, ["Run twice in a day"], "never has no date, so it stays");
+});
+
+test("one recorded distance speaks for its day, and two do not add up", () => {
+  const ride = sess({ doneKm: 42.3, numbers: [{ v: "60 km", l: "distance" }] });
+  const km = (sessions) => buildView(payload([day("2026-08-24", "Monday", sessions)]), SGT("2026-08-25T09:00")).week.days[0].km;
+  assert.deepEqual(km([ride, sess({})]), { done: 42.3, planned: 60 });
+  assert.equal(km([ride, sess({ doneKm: 6 })]), null);
+  assert.equal(km([sess({ doneKm: 6, numbers: [{ v: "6 to 8 km", l: "distance" }] })]).planned, null, "a range is not one distance");
+});
+
+test("a session that leaves no record is never counted as not recorded", () => {
+  const c = (kind) => buildView(payload([day("2026-08-24", "Monday", [sess({ kind })])]), SGT("2026-08-25T09:00")).week.days[0].counts.other;
+  assert.equal(c("Rest · by design"), 0);
+  assert.equal(c("Run · 18:30"), 1);
+  const list = /const NOT_TRAINING = \[([^\]]*)\]/.exec(readFileSync(new URL("../scripts/publish.mjs", import.meta.url), "utf8"))[1];
+  assert.deepEqual([...NO_RECORD].sort(), [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort(), "two copies of one list");
+});
+
+// The sheet is read as text, because nothing in this suite renders the page. It holds the two rules a
+// later edit breaks most easily: the smallest text, and the one quiet grey against both grounds.
+test("no text is under 14 px, and the quiet grey reads at 4.5 to 1 in both themes", () => {
+  const css = readFileSync(new URL("../src/app.html", import.meta.url), "utf8").split("</style>")[0];
+  const sizes = [...css.matchAll(/font-size:\s*(?:clamp\()?([\d.]+)rem/g)].map((m) => Number(m[1]));
+  assert.ok(sizes.length > 10);
+  assert.ok(Math.min(...sizes) >= 0.875, `the smallest is ${Math.min(...sizes)}rem`);
+  assert.equal(/font-size:\s*[\d.]+px/.test(css), false, "a px size ignores the reader's own text size");
+
+  const share = Number(/--quiet:\s*color-mix\(in srgb, var\(--text\) (\d+)%/.exec(css)[1]) / 100;
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const grounds = [...css.matchAll(/--background:(#\w{6}); --card-background:(#\w{6});[\s\S]*?--text:(#\w{6})/g)];
+  assert.ok(grounds.length >= 3, "the palette is stated three times");
+  for (const [, page, card, text] of grounds) {
+    for (const ground of [page, card].map(rgb)) {
+      const mixed = rgb(text).map((v, i) => v * share + ground[i] * (1 - share));
+      const [hi, lo] = [lum(mixed), lum(ground)].sort((a, b) => b - a);
+      assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${text} at ${share} on ${ground}`);
+    }
+  }
 });

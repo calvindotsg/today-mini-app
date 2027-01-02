@@ -69,14 +69,9 @@ stamps its own `generatedAt` at publish time rather than trusting the artifact t
 `weekStart`/`weekEnd` are `YYYY-MM-DD` in both and are the only fields that can answer *"does
 this plan cover today?"*. They are required by `reduce.js` for exactly that reason.
 
-⚠️ **Two allowlisted meta fields are published and rendered NOWHERE — `bydDate` and `lastUpdated`.**
-Audited 2026-09-03 by matching `META_FIELDS` against every read in `view.js`, `app.html` and
-`notify.js`. `kiprunDate` looks the same at a glance and is **not** in this category: `view.js` turns
-it into `daysToKiprun` and the week screen prints the countdown. `lastUpdated` is superseded by
-`generatedAt`, which `publish.mjs` stamps at publish time — see the note above on why the app dates
-itself. They are two short strings and are left on the allowlist deliberately, because the list
-gates what *may* cross rather than what must; but **a session filling `bydDate` and expecting to see
-it is filling nothing**, which is the "published but unread" trap `CLAUDE.md` names.
+⚠️ **`lastUpdated` is published and drawn nowhere.** `generatedAt`, which `publish.mjs` stamps,
+replaced it. `kiprunDate` and `bydDate` are no longer published: a race and its date now stand in
+`meta.goals.next`.
 
 ### `meta.signals` — the week's Garmin lines, added 2026-10-26
 
@@ -90,6 +85,37 @@ date, so the sample tables above say nothing about it.
 `v`, keeps at most four, and drops the field when nothing is left. Both screens draw it: the week
 screen under the gauge, and the Today screen at the end of today's block, before the bed line.
 The lines are quoted figures; nothing in this app reasons about them.
+
+### `meta.goals` and `meta.giveWay` — specified, not measured
+
+No artifact carried these before they were added, so the sample tables say nothing about them. Every
+field is optional. `reduce.js` keeps only the names below, each with its own check, and drops what fails.
+
+```json
+"goals": {
+  "status": "on track | at risk | out of reach",
+  "why": "one or two sentences",
+  "next": { "what": "16 km in one run", "by": "YYYY-MM-DD", "race": "Harbour Half", "raceDate": "YYYY-MM-DD" }
+},
+"giveWay": {
+  "order": [{ "what": "Stairs", "date": "YYYY-MM-DD" }],
+  "last": { "what": "Long run", "date": "YYYY-MM-DD" },
+  "never": ["Add a missed run to another day"]
+}
+```
+
+- `order` goes from the first thing to drop to the last. An entry leaves the list when its day is over,
+  or today once its session has started or is closed. `what` is matched to a session's `title`; an entry
+  that matches none stays until the day's last session has started. An entry with no `date` stays.
+- A list with `order` or `last` and no `never` warns, and `--strict` refuses it.
+- A week with neither field draws as it did before.
+
+### `doneKm` — written by the publisher, never by a week
+
+`publish.mjs --reconcile` writes the distance Strava recorded, to one decimal: `doneKm` on a run or ride
+session, and `meta.doneKm`, the km of every `Run` and `TrailRun` from `weekStart` to `weekEnd`. It joins
+ride legs and a warm-up by the wiki's rule. Neither name is on an allowlist, so a week that states one has
+it dropped. Without `--reconcile` both are absent, and the app says nothing about distance done.
 
 ## `days[]`
 

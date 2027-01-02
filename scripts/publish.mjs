@@ -99,6 +99,10 @@ const strict = args.includes("--strict");
 // the session changes, nothing is ever marked `missed` (a missing record is "not yet ingested"
 // until a person says otherwise), and a session with no Strava class -- a race-pack collection, a
 // dinner -- is left alone and NAMED in the report, because no instrument can see it.
+//
+// It also writes the distance Strava recorded: `doneKm` on a run or ride, and `meta.doneKm`, the week's
+// run km. That is arithmetic too. Both are written here, after the reducer, and neither is on its
+// allowlist, so a week can never state its own.
 const reconcileIdx = args.indexOf("--reconcile");
 const reconcileRoot = reconcileIdx >= 0 ? args[reconcileIdx + 1] : null;
 if (reconcileIdx >= 0 && (!reconcileRoot || reconcileRoot.startsWith("--"))) {
@@ -225,9 +229,10 @@ try {
 // 🔴 THE NEWEST STEM PER ID WINS. A re-fetch lands as `<id>--<fetchedAt>.json` beside `<id>.json`;
 // globbing both would count one session twice, and a doubled morning reads like a real one.
 //
-// ⚠️ WHAT THIS NEVER DOES: mark `missed`, touch a session still to come, add numbers or prose, or
-// consume one record for two sessions. A record matches at most one session, the nearest by start
+// ⚠️ WHAT THIS NEVER DOES: mark `missed`, touch a session still to come, change the plan's own figures
+// or prose, or consume one record for two sessions. A record matches at most one session, the nearest by start
 // time and within three hours; the leftovers are printed, not decided.
+const kindWord = (s) => String(s.kind || "").trim().split(/[\s·|,-]+/)[0].toLowerCase();
 const RECORD_CLASS = {
   run: new Set(["Run", "TrailRun"]),
   ride: new Set(["Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide"]),
@@ -235,13 +240,20 @@ const RECORD_CLASS = {
   walk: new Set(["Walk", "Hike"]),
   swim: new Set(["Swim"]),
 };
+// Session words that are no class name but belong to one, and the sport a word takes outside its class.
+// The wiki's KIND_CLASS and KIND_ALSO. Lists, not Sets: the wiki's test reads every `x: new Set` near
+// RECORD_CLASS as a class.
+const KIND_CLASS = { stairs: "walk", hike: "walk" };
+const KIND_ALSO = { stairs: ["StairStepper"] };
 const classOfRecord = (sport) => Object.keys(RECORD_CLASS).find((c) => RECORD_CLASS[c].has(sport)) ?? null;
 const classOfSession = (s) => {
   const sport = String(s.sport || "").toLowerCase();
   if (Object.hasOwn(RECORD_CLASS, sport)) return sport;
-  const w = String(s.kind || "").trim().split(/[\s·|,-]+/)[0].toLowerCase();
-  return Object.hasOwn(RECORD_CLASS, w) ? w : null;
+  const w = kindWord(s);
+  if (Object.hasOwn(RECORD_CLASS, w)) return w;
+  return Object.hasOwn(KIND_CLASS, w) ? KIND_CLASS[w] : null;
 };
+const alsoTakes = (s, sport) => Object.hasOwn(KIND_ALSO, kindWord(s)) && KIND_ALSO[kindWord(s)].includes(sport);
 const naiveSgt = (iso) => new Date(`${iso.slice(0, 19)}+08:00`).getTime();
 
 function loadReducedRecords(root) {
@@ -258,9 +270,39 @@ function loadReducedRecords(root) {
     const r = JSON.parse(readFileSync(path, "utf8"));
     const cls = classOfRecord(r.sport);
     if (!cls || typeof r.start_local !== "string") continue;
-    out.push({ id, cls, date: r.start_local.slice(0, 10), startMs: naiveSgt(r.start_local), used: false });
+    const startMs = naiveSgt(r.start_local);
+    out.push({
+      id, cls, sport: r.sport, date: r.start_local.slice(0, 10), startMs, used: false,
+      endMs: startMs + (r.elapsed_s || r.moving_s || 0) * 1000,
+      km: Number.isFinite(r.distance_m) ? r.distance_m / 1000 : 0,
+    });
   }
   return out;
+}
+
+const oneDecimal = (n) => Math.round(n * 10) / 10;
+
+// A session can be several recordings. The wiki joins them the same way (kinds.py: add_ride_legs,
+// add_warmup): ride legs chain while each gap is under an hour, and a run that ends within 15 minutes
+// before the session's own run is its warm-up. Without this the app reads a ride short of the wiki.
+function extraKm(main, records) {
+  const free = records.filter((r) => !r.used && r.cls === main.cls && r.date === main.date);
+  let km = 0;
+  if (main.cls === "run") {
+    const warmUp = free.filter((r) => main.startMs >= r.endMs && main.startMs - r.endMs <= 15 * 60_000)
+      .sort((a, b) => b.endMs - a.endMs)[0];
+    if (warmUp) { warmUp.used = true; km = warmUp.km; }
+    return km;
+  }
+  let from = main.startMs, to = main.endMs;
+  const joins = (r) => !r.used && ((from >= r.endMs && from - r.endMs < 3600_000) || (r.startMs >= to && r.startMs - to < 3600_000));
+  for (let leg = free.find(joins); leg; leg = free.find(joins)) {
+    leg.used = true;
+    km += leg.km;
+    from = Math.min(from, leg.startMs);
+    to = Math.max(to, leg.endMs);
+  }
+  return km;
 }
 
 function reconcileAgainstRecords(payload, records, nowMs) {
@@ -270,11 +312,13 @@ function reconcileAgainstRecords(payload, records, nowMs) {
     const day = payload.days[di];
     for (let si = 0; si < day.sessions.length; si++) {
       const s = day.sessions[si];
-      if (s.status !== "planned" || !s.at) continue;
+      if (!s.at || !["planned", "done"].includes(s.status)) continue;
       const endMs = s.until ? naiveSgt(s.until) : naiveSgt(s.at) + 2 * 3600_000;
-      if (endMs > nowMs) continue;                      // still to come, or under way: not ours
+      if (s.status === "planned" && endMs > nowMs) continue;   // still to come, or under way: not ours
       const v = { s, path: `days[${di}].sessions[${si}]`, date: day.date, title: s.title, cls: classOfSession(s), atMs: naiveSgt(s.at) };
-      (v.cls ? past : unseen).push(v);
+      // A session already `done` is here for its distance, and so that it holds on to its own record.
+      if (v.cls) past.push(v);
+      else if (s.status === "planned") unseen.push(v);
     }
   }
   // Nearest pair first, across the whole week, so a record beside two sessions goes to the one it
@@ -282,19 +326,32 @@ function reconcileAgainstRecords(payload, records, nowMs) {
   const pairs = [];
   for (const v of past) {
     for (const r of records) {
-      if (r.cls !== v.cls || r.date !== v.date) continue;
+      if ((r.cls !== v.cls && !alsoTakes(v.s, r.sport)) || r.date !== v.date) continue;
       const gap = Math.abs(r.startMs - v.atMs);
       if (gap <= MATCH_WINDOW_MS) pairs.push({ v, r, gap });
     }
   }
   pairs.sort((a, b) => a.gap - b.gap);
-  const flipped = [];
+  const flipped = [], matched = new Map(); // session entry -> its record
   for (const { v, r } of pairs) {
-    if (r.used || v.s.status !== "planned") continue;
+    if (r.used || matched.has(v)) continue;
     r.used = true;
-    v.s.status = "done";
-    flipped.push({ ...v, id: r.id });
+    matched.set(v, r);
+    if (v.s.status === "planned") {
+      v.s.status = "done";
+      flipped.push({ ...v, id: r.id });
+    }
   }
+  // After every session has its record, so an extra leg is never one another session owns.
+  for (const [v, r] of matched) {
+    if (v.cls !== "run" && v.cls !== "ride") continue;
+    const km = r.km + extraKm(r, records);
+    if (km > 0) v.s.doneKm = oneDecimal(km);
+  }
+  const { weekStart, weekEnd } = payload.meta;
+  payload.meta.doneKm = oneDecimal(records
+    .filter((r) => r.cls === "run" && r.date >= weekStart && r.date <= weekEnd)
+    .reduce((n, r) => n + r.km, 0));
   const unresolved = past.filter((v) => v.s.status === "planned");
   return { flipped, unresolved, unseen };
 }
@@ -524,6 +581,10 @@ if (inputIsArtifact) {
   console.log("          prose counters SKIPPED — this input is JSON, not an artifact");
 }
 
+// The list the app draws must say what never goes, for the same reason the page's section must.
+const ladder = payload.meta.giveWay;
+if (ladder && (ladder.order || ladder.last) && !ladder.never) noFloor = "meta.giveWay";
+
 // ── COVERAGE: THE FLOOR, BECAUSE EVERY OTHER GATE IN THIS FILE IS A CEILING ───────────────────
 //
 // 🔴 FOUND BY TESTING THE INSTRUCTIONS END TO END, NOT BY REASONING. A fresh session given only
@@ -549,7 +610,6 @@ if (inputIsArtifact) {
 // The wiki's NO_ACTIVITY list (kinds.py): a session that leaves no Strava record, so no place or rule.
 const NOT_TRAINING = ["appointment", "bed", "check", "commitment", "evening", "kit", "meeting", "note", "pickup", "rest",
   "scan", "social", "travel", "wake"];
-const kindWord = (s) => String(s.kind || "").trim().split(/[\s·|,-]+/)[0].toLowerCase();
 
 const training = [];
 const exempt = [];
